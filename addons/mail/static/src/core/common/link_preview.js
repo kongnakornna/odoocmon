@@ -18,6 +18,7 @@ export class LinkPreview extends Component {
     setup() {
         super.setup();
         this.dialogService = useService("dialog");
+        this.ui = useService("ui");
         this.state = useState({ startVideo: false, videoLoaded: false });
         this.videoRef = useRef("video");
         useEffect(
