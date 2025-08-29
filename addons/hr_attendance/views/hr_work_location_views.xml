@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+    <record id="hr_work_location_form_view" model="ir.ui.view">
+        <field name="name">hr.work.location.view.form.inherit</field>
+        <field name="model">hr.work.location</field>
+        <field name="inherit_id" ref="hr.hr_work_location_form_view"/>
+        <field name="arch" type="xml">
+            <xpath expr="//group/field[@name='company_id']" position="after">
+                <label for="workplace_latitude" string="GPS Coordinates"/>
+                <div>
+                    <div class="o_row">
+                        <span>
+                            <field name="workplace_latitude"/>
+                        </span>,
+                        <span>
+                            <field name="workplace_longitude" nolabel="1"/>
+                        </span>
+                    </div>
+                    <span>
+                        <button
+                            name="open_workplace_location_map"
+                            type="object"
+                            class="btn btn-link"
+                            icon="oi-arrow-right"
+                            string="Choose in maps"
+                            colspan="2"/>
+                    </span>
+                </div>
+                <label for="workplace_radius"/>
+                <div class="o_row">
+                    <span class="w-15">
+                        <field name="workplace_radius"/>
+                    </span>m
+                </div>
+            </xpath>
+        </field>
+    </record>
+</odoo>

@@ -41,6 +41,7 @@ class ResCompany(models.Model):
     auto_check_out_tolerance = fields.Float(default=2, export_string_translation=False)
     absence_management = fields.Boolean(string="Absence Management", default=False)
     attendance_device_tracking = fields.Boolean(string="Device & Location Tracking", default=True)
+    geo_fence_attendance = fields.Boolean(string="Geo Fence Attendance")
 
     @api.depends("attendance_kiosk_key")
     def _compute_attendance_kiosk_url(self):
@@ -81,6 +82,9 @@ class ResCompany(models.Model):
                 if (vals.get('overtime_company_threshold') != company.overtime_company_threshold)
                 or (vals.get('overtime_employee_threshold') != company.overtime_employee_threshold)
             )
+
+        if not vals.get('attendance_device_tracking', True):
+            vals['geo_fence_attendance'] = False
 
         res = super().write(vals)
         if not search_domain.is_false():

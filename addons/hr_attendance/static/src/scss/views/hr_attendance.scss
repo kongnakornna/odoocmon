@@ -11,3 +11,7 @@
 .o_nocontent_help:has(.oe_view_nocontent_attendance_mobile) {
     position: relative;
 }
+
+.o_workplace_map_container {
+    height: clamp(320px, 55vh, 600px);
+}
