@@ -1,6 +1,6 @@
 import { Interaction } from "@web/public/interaction";
 import { registry } from "@web/core/registry";
-import { Form } from "./form";
+import { AddOtherOption, Form } from "./form";
 import { patch } from "@web/core/utils/patch";
 import { formatDate, formatDateTime } from "@web/core/l10n/dates";
 
@@ -36,8 +36,32 @@ export class FormEdit extends Interaction {
     }
 }
 
+const AddOtherOptionEdit = (I) =>
+    class extends I {
+        dynamicContent = {
+            ".o_other_input": {
+                "t-att-class": () => ({ "d-none": false }),
+            },
+        };
+        shouldStop() {
+            // Always restart the interaction as some option changes only modify
+            // the DOM and do not trigger an automatic restart. Forcing it here
+            // ensures interaction-managed elements (e.g., the "Other" input)
+            // are correctly re-initialized
+            return true;
+        }
+        start() {
+            super.start();
+            this.services.website_edit.callShared("builderOverlay", "refreshOverlays", [this.el]);
+        }
+    };
+
 registry.category("public.interactions.edit").add("website.form", {
     Interaction: FormEdit,
+});
+registry.category("public.interactions.edit").add("website.form.add_other_option", {
+    Interaction: AddOtherOption,
+    mixin: AddOtherOptionEdit,
 });
 
 // Translation mode.
