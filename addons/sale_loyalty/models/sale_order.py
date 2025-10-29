@@ -108,7 +108,7 @@ class SaleOrder(models.Model):
 
         create_values = []
         compensation_records = []
-        reward_redemptions = []
+        reward_records = []
         base_values = {
             'order_id': self.id,
             'order_model': self._name,
@@ -126,7 +126,7 @@ class SaleOrder(models.Model):
             })
             if cost:
                 # for redemption of loyalty points used as reward
-                reward_redemptions.append({
+                reward_records.append({
                     'card_id': coupon.id,
                     'points_to_redeem': cost,
                 })
@@ -141,7 +141,7 @@ class SaleOrder(models.Model):
         loyalty_history.create(create_values)
 
         # Merge reward and compensation records to process redemptions for current order
-        redemption_records = reward_redemptions + compensation_records
+        redemption_records = reward_records + compensation_records
         if redemption_records:
             loyalty_history.redeem_loyalty_points(redemption_records)
 

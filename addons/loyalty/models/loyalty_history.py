@@ -12,10 +12,10 @@ class LoyaltyHistory(models.Model):
 
     card_id = fields.Many2one(
         comodel_name='loyalty.card',
-        required=True,
-        index=True,
         ondelete='cascade',
         readonly=True,
+        required=True,
+        index=True,
     )
     program_type = fields.Selection(related='card_id.program_type')
     company_id = fields.Many2one(related='card_id.company_id')
@@ -23,14 +23,14 @@ class LoyaltyHistory(models.Model):
     description = fields.Text(required=True)
 
     issued = fields.Float(readonly=True)
-    available_issued_points = fields.Float('Available', readonly=True)
+    available_issued_points = fields.Float(string='Available', readonly=True)
     used = fields.Float(
-        readonly=True,
         help="Indicates the number of points claimed on a sale order;"
              " not necessarily deducted from the points issued on the same line.",
+        readonly=True,
     )
     active = fields.Boolean(default=True)
-    expiration_date = fields.Date('Expiration')
+    expiration_date = fields.Date(string='Expiration')
 
     order_model = fields.Char(readonly=True)
     order_id = fields.Many2oneReference(model_field='order_model', readonly=True)
@@ -63,7 +63,6 @@ class LoyaltyHistory(models.Model):
             card = self.env['loyalty.card'].browse(vals.get('card_id'))
             if expire_after := card.program_id.expire_after:
                 vals['expiration_date'] = today + timedelta(days=expire_after)
-
         return super().create(vals_list)
 
     def write(self, vals):
@@ -89,10 +88,7 @@ class LoyaltyHistory(models.Model):
             card_id = coupon.get('card_id')
             points_to_redeem = coupon.get('points_to_redeem')
 
-            redeemable_history_lines = self.search([
-                ('card_id', '=', card_id),
-                ('available_issued_points', '>', 0),
-            ])
+            redeemable_history_lines = self.search([('card_id', '=', card_id)])
             sorted_redeemable_lines = self._get_sorted_history_lines(redeemable_history_lines)
             for history_line in sorted_redeemable_lines:
                 redeemable_points = min(history_line.available_issued_points, points_to_redeem)
