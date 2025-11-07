@@ -778,10 +778,22 @@ export class Form extends Interaction {
                 return value.includes(comparable);
             case "!contains":
                 return !value.includes(comparable);
-            case "substring":
-                return value.includes(comparable);
-            case "!substring":
-                return !value.includes(comparable);
+            case "substring": {
+                const wordlist = JSON.parse(comparable);
+                return wordlist.some((obj) => value.includes(obj.requirement_text.trim()));
+            }
+            case "!substring": {
+                const wordlist = JSON.parse(comparable);
+                return wordlist.every((obj) => {
+                    const trimmed_word = obj.requirement_text.trim();
+                    if (!trimmed_word) {
+                        // Empty string will be present in every string
+                        // possible that's why bypassing it.
+                        return true;
+                    }
+                    return !value.includes(trimmed_word);
+                });
+            }
             case "equal":
             case "selected":
                 return value === comparable;
