@@ -833,7 +833,7 @@ export class FormOptionPlugin extends Plugin {
      * @returns {string} The default error message.
      */
     defaultMessage(comparator, condition, between, type) {
-        if (["substring", "!substring"].includes(comparator)) {
+        if (["domain", "substring", "!substring"].includes(comparator)) {
             const parsed = JSON.parse(condition);
             condition = parsed.map((obj) => obj.word.trim());
         }
@@ -847,6 +847,7 @@ export class FormOptionPlugin extends Plugin {
             less: _t("Invalid: field is not less than %s.", condition),
             "greater or equal": _t("Invalid: field is not greater than or equal to %s.", condition),
             "less or equal": _t("Invalid: field is not less than or equal to %s.", condition),
+            domain: _t("Please enter email address with one the allowed domains: '%s'", condition),
         };
 
         if (condition && textMessages[comparator]) {

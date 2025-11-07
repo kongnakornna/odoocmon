@@ -225,6 +225,7 @@ export class FormFieldOption extends BaseOptionComponent {
         const currentFieldInputEl = getCurrentFieldInputEl(el);
         return (
             el.dataset.requirementComparator &&
+            el.dataset.requirementComparator !== "domain" &&
             !this.domStateCurrentFieldInput.hasDateTimePicker &&
             (this.domStateCurrentFieldInput.isTextArea ||
                 ["text", "email", "tel", "url", "search", "password"].includes(
