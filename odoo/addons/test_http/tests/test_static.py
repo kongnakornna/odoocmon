@@ -296,7 +296,7 @@ class TestHttpStatic(TestHttpStaticCommon):
     def test_static17_content_missing_checksum(self):
         att = self.env['ir.attachment'].create({
             'name': 'testhttp.txt',
-            'db_datas': 'some data',
+            'db_datas': b'some data',
             'public': True,
         })
         self.assertFalse(att.checksum)
