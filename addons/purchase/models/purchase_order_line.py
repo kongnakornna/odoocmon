@@ -156,11 +156,11 @@ class PurchaseOrderLine(models.Model):
         for line in self:
             line.price_unit_discounted = line.price_unit * (1 - line.discount / 100)
 
-    @api.depends('product_uom_id', 'price_unit')
+    @api.depends('uom_id', 'price_unit')
     def _compute_price_unit_product_uom(self):
         for line in self:
-            if line.product_uom_id:
-                line.price_unit_product_uom = line.product_uom_id._compute_price(line.price_unit, line.product_id.uom_id)
+            if line.uom_id:
+                line.price_unit_product_uom = line.uom_id._compute_price(line.price_unit, line.product_id.uom_id)
             else:
                 line.price_unit_product_uom = line.price_unit
 
@@ -299,7 +299,7 @@ class PurchaseOrderLine(models.Model):
         lines = super().create(vals_list)
         for line in lines:
             if line.qty_received_method == 'manual' and line.product_id.is_storable:
-                qty_received = line.product_uom_id._compute_quantity(line.qty_received, line.product_id.uom_id)
+                qty_received = line.uom_id._compute_quantity(line.qty_received, line.product_id.uom_id)
                 line.product_id.with_context(skip_qty_available_update=True).qty_available += qty_received
             if line.product_id and line.order_id.state == 'purchase':
                 msg = _("Extra line with %s ", line.product_id.display_name)
@@ -328,7 +328,7 @@ class PurchaseOrderLine(models.Model):
             for line in self:
                 if line.qty_received_method == 'manual' and line.product_id.is_storable:
                     delta_qty_received = values['qty_received'] - line.qty_received
-                    delta_qty_received = line.product_uom_id._compute_quantity(delta_qty_received, line.product_id.uom_id)
+                    delta_qty_received = line.uom_id._compute_quantity(delta_qty_received, line.product_id.uom_id)
                     line.product_id.with_context(skip_qty_available_update=True).qty_available += delta_qty_received
                 line._track_qty_received(values['qty_received'])
         return super().write(values)
