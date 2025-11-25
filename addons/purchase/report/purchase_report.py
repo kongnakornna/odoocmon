@@ -25,7 +25,7 @@ class PurchaseReport(models.Model):
     product_id = fields.Many2one('product.product', 'Product', readonly=True)
     partner_id = fields.Many2one('res.partner', 'Vendor', readonly=True)
     date_approve = fields.Datetime('Confirmation Date', readonly=True)
-    product_uom_id = fields.Many2one('uom.uom', 'Reference Unit of Measure', readonly=True)
+    uom_id = fields.Many2one('uom.uom', 'Reference Unit of Measure', readonly=True)
     company_id = fields.Many2one('res.company', 'Company', readonly=True)
     currency_id = fields.Many2one('res.currency', 'Currency', readonly=True)
     user_id = fields.Many2one('res.users', 'Buyer', readonly=True)
@@ -103,7 +103,7 @@ class PurchaseReport(models.Model):
                     left join product_product p on (l.product_id=p.id)
                         left join product_template t on (p.product_tmpl_id=t.id)
                 left join res_company C ON C.id = po.company_id
-                left join uom_uom line_uom on (line_uom.id=l.product_uom_id)
+                left join uom_uom line_uom on (line_uom.id=l.uom_id)
                 left join uom_uom product_uom on (product_uom.id=t.uom_id)
                 left join %(currency_table)s ON account_currency_table.company_id = po.company_id
             """,
@@ -130,7 +130,7 @@ class PurchaseReport(models.Model):
                 l.price_unit,
                 po.date_approve,
                 l.date_planned,
-                l.product_uom_id,
+                l.uom_id,
                 po.dest_address_id,
                 po.fiscal_position_id,
                 l.product_id,
