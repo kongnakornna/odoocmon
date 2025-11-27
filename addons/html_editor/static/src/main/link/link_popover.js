@@ -225,10 +225,10 @@ export class LinkPopover extends Component {
                 this.onClickApply();
             }
         };
-        useExternalListener(this.props.document, "pointerdown", onPointerDown);
+        useExternalListener(this.props.document, "pointerdown", onPointerDown, { capture: true });
         if (this.props.document !== document) {
             // Listen to pointerdown outside the iframe
-            useExternalListener(document, "pointerdown", onPointerDown);
+            useExternalListener(document, "pointerdown", onPointerDown, { capture: true });
         }
     }
 
