@@ -17,6 +17,7 @@ class ResPartner(models.Model):
         string="Format",
         selection=[
             ('facturx', "Factur-X (CII)"),
+            ('zugferd', "ZUGFeRD (CII)"),
             ('ubl_bis3', "BIS Billing 3.0"),
             ('xrechnung', "XRechnung CIUS"),
             ('nlcius', "NLCIUS"),
@@ -223,7 +224,7 @@ class ResPartner(models.Model):
     def _compute_hide_peppol_fields(self):
         """ Hides the people fields depending on the UBL format. Can be extended to add different hiding conditions. """
         for partner in self:
-            partner.hide_peppol_fields = not partner.ubl_cii_format or partner.ubl_cii_format == 'facturx'
+            partner.hide_peppol_fields = not partner.ubl_cii_format or partner.ubl_cii_format == 'facturx' or partner.ubl_cii_format == 'zugferd'
 
     def _build_error_peppol_endpoint(self, eas, endpoint):
         """ This function contains all the rules regarding the peppol_endpoint."""
@@ -240,7 +241,8 @@ class ResPartner(models.Model):
         self.ensure_one()
         if self.ubl_cii_format == 'xrechnung':
             return self.env['account.edi.xml.ubl_de']
-        if self.ubl_cii_format == 'facturx':
+        # Same template for the two formats (France and Germany)
+        if self.ubl_cii_format in ('facturx', 'zugferd'):
             return self.env['account.edi.xml.cii']
         if self.ubl_cii_format == 'ubl_a_nz':
             return self.env['account.edi.xml.ubl_a_nz']
