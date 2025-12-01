@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
-from odoo import api, fields, models
+from odoo import _, api, fields, models
 
 
 class AccountMove(models.Model):
@@ -16,6 +16,17 @@ class AccountMove(models.Model):
     # the date the invoice was registered into the system.
     l10n_es_registration_date = fields.Date(
         string="Registration Date", copy=False,
+    )
+    l10n_es_edi_sii_state = fields.Selection(
+        [
+            ('to_send', 'To Send'),
+            ('sent', 'Sent'),
+            ('error', 'Error'),
+        ],
+        string="Spain SII Status",
+        default='to_send',
+        copy=False,
+        tracking=True,
     )
 
     # -------------------------------------------------------------------------
@@ -39,14 +50,26 @@ class AccountMove(models.Model):
         self.ensure_one()
         return any(t.l10n_es_type == 'dua' for t in self.invoice_line_ids.tax_ids.flatten_taxes_hierarchy())
 
-    def _check_edi_documents_for_reset_to_draft(self):
-        docs = self.edi_document_ids.filtered(lambda d: d.edi_format_id._needs_web_services())
-        if len(docs) == 1 and docs.edi_format_id.code == 'es_sii' and docs.state != 'to_cancel':
-            return True
-        return super()._check_edi_documents_for_reset_to_draft()
+    def _l10n_es_edi_post_invoice(self):
+        self.ensure_one()
+        return self.env['sii.service']._send_sii_invoices(self)
 
-    def _edi_allow_button_draft(self):
-        docs = self.edi_document_ids.filtered(lambda d: d.edi_format_id._needs_web_services())
-        if len(docs) == 1 and docs.edi_format_id.code == 'es_sii' and docs.state != 'to_cancel':
-            return True
-        return super()._edi_allow_button_draft()
+    def _l10n_es_prepare_tax_details(self, filter_to_apply=None, filter_invl_to_apply=None, grouping_key_generator=None):
+        return self._prepare_invoice_aggregated_taxes(
+            filter_invl_to_apply=filter_invl_to_apply,
+            filter_tax_values_to_apply=filter_to_apply,
+            grouping_key_generator=grouping_key_generator,
+        )
+
+    def action_l10n_es_send_sii(self):
+        self.ensure_one()
+        self.env['sii.service']._send_sii_invoices(self)
+        return {
+            'type': 'ir.actions.client',
+            'tag': 'display_notification',
+            'params': {
+                'title': _('SII'),
+                'message': _('Invoice sent to SII successfully.'),
+                'type': 'success',
+            }
+        }
