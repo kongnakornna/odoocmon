@@ -46,6 +46,12 @@
             <span>Subject: <t t-esc="message.subject || message.default_subject"/></span>
         </div>
         <t t-out="body"/>
+        <t t-if="signature">
+            <br/>
+            <t t-call="html_editor.Signature">
+                <t t-set="signatureClass" t-value="'o-signature-container'"/>
+            </t>
+        </t>
     </t>
 
     <t t-name="mail.Message.bodyInReply">
@@ -58,5 +64,11 @@
                 <blockquote t-out="body"/>
             </div>
         </div>
+        <t t-if="signature">
+            <br/>
+            <t t-call="html_editor.Signature">
+                <t t-set="signatureClass" t-value="'o-signature-container'"/>
+            </t>
+        </t>
     </t>
 </templates>
