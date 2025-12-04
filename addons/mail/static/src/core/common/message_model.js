@@ -444,6 +444,13 @@ export class Message extends Record {
         },
     });
 
+    get inlinedImageAttachmentIds() {
+        const parsedBody = new DOMParser().parseFromString(this.body, "text/html");
+        return [...parsedBody.querySelectorAll("img[data-attachment-id]")].map(
+            (img) => parseInt(img.dataset.attachmentId)
+        );
+    }
+
     get notificationIcon() {
         switch (this.notificationType) {
             case "pin":
