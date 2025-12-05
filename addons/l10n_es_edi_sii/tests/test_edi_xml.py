@@ -19,7 +19,7 @@ class TestEdiXmls(TestEsEdiCommon):
         cls.other_currency = cls.setup_other_currency('USD')
 
         cls.certificate.write({
-            'date_start': '2019-01-01 01:00:00',
+            'date_start': '2018-01-01 01:00:00',
             'date_end': '2021-01-01 01:00:00',
         })
 

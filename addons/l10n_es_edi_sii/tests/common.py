@@ -28,15 +28,14 @@ class TestEsEdiCommon(AccountEdiTestCommon):
         cls.certificate = cls.env['certificate.certificate'].create({
             'name': 'Test ES certificate',
             'content': base64.b64encode(
-                misc.file_open("l10n_es_edi_sii/demo/certificates/aeat_1234.p12", 'rb').read()),
-            'pkcs12_password': '1234',
-            'scope': 'sii',
+                misc.file_open("l10n_es/demo/certificate_demo.pfx", 'rb').read()),
+            'pkcs12_password': 'test',
+            'scope': 'spain_edi',
             'company_id': cls.company_data['company'].id,
         })
 
         cls.company_data['company'].write({
             'state_id': cls.env.ref('base.state_es_z').id,
-            'l10n_es_sii_certificate_id': cls.certificate.id,
             'vat': 'ES59962470K',
             'l10n_es_sii_test_env': True,
             'l10n_es_sii_tax_agency': 'bizkaia',

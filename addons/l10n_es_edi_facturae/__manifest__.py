@@ -12,7 +12,6 @@ The current version of Facturae supported is the 3.2.2
 for more informations, see https://www.facturae.gob.es/face/Paginas/FACE.aspx
     """,
     'depends': [
-        'certificate',
         'l10n_es',
     ],
     'data': [
@@ -23,12 +22,10 @@ for more informations, see https://www.facturae.gob.es/face/Paginas/FACE.aspx
 
         'security/ir.model.access.csv',
 
-        'views/l10n_es_edi_facturae_views.xml',
         'views/res_partner_views.xml',
         'views/account_tax_views.xml',
         'views/account_move_views.xml',
         'views/uom_uom_views.xml',
-        'views/account_menuitem.xml',
 
         'wizard/account_move_reversal_view.xml',
     ],

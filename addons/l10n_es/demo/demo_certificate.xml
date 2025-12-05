@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="es_edis_certificate_demo" model="certificate.certificate">
+        <field name="name">Spain EDIs Demo Certificate</field>
+        <field name="content" type="base64" file="l10n_es/demo/certificate_demo.pfx"/>
+        <field name="pkcs12_password">test</field>
+        <field name="scope">spain_edi</field>
+        <field name="company_id" eval="ref('base.demo_company_es')"/>
+    </record>
+</odoo>

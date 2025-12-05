@@ -164,7 +164,7 @@ class AccountMove(models.Model):
             and not self.l10n_es_is_simplified \
             and self.is_invoice(include_receipts=True) \
             and self.country_code == 'ES' \
-            and self.company_id.sudo().l10n_es_edi_facturae_certificate_ids  # We only enable Facturae if a certificate is valid or has been valid (which will raise an error)
+            and self.company_id.sudo().l10n_es_certificate_ids  # We only enable Facturae if a certificate is valid or has been valid (which will raise an error)
 
     def _l10n_es_edi_facturae_get_filename(self):
         self.ensure_one()
@@ -813,7 +813,7 @@ class AccountMove(models.Model):
         :rtype: str
         """
         self.ensure_one()
-        certificates_sudo = self.company_id.sudo().l10n_es_edi_facturae_certificate_ids.filtered("is_valid")
+        certificates_sudo = self.company_id.sudo().l10n_es_certificate_ids.filtered("is_valid")
         if not certificates_sudo:
             raise UserError(_('No valid certificate found'))
 
@@ -821,7 +821,7 @@ class AccountMove(models.Model):
 
         root = deepcopy(edi_data)
         e, n = certificate_sudo._get_public_key_numbers_bytes()
-        issuer = certificate_sudo._l10n_es_edi_facturae_get_issuer()
+        issuer = certificate_sudo._l10n_es_get_certificate_issuer()
 
         # Identifiers
         document_id = f"Document-{sha1(etree.tostring(edi_data)).hexdigest()}"

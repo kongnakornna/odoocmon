@@ -4,11 +4,6 @@ from odoo import _, fields, models
 class ResCompany(models.Model):
     _inherit = 'res.company'
 
-    l10n_es_edi_verifactu_certificate_ids = fields.One2many(
-        string="Veri*Factu Certificates",
-        comodel_name='certificate.certificate',
-        inverse_name='company_id',
-    )
     l10n_es_edi_verifactu_required = fields.Boolean(
         string="Enable Veri*Factu",
         copy=False,
@@ -65,14 +60,6 @@ class ResCompany(models.Model):
                 'QR': 'https://www2.agenciatributaria.gob.es/wlpl/TIKE-CONT/ValidarQR'
             }
         return endpoints
-
-    def _l10n_es_edi_verifactu_get_certificate(self):
-        self.ensure_one()
-        return self.env['certificate.certificate'].search(
-            [('company_id', '=', self.id), ('scope', '=', 'verifactu')],
-            order='date_end desc',
-            limit=1,
-        )
 
     def _l10n_es_edi_verifactu_get_chain_sequence(self):
         self.ensure_one()

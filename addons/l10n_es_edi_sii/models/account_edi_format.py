@@ -439,7 +439,7 @@ class AccountEdiFormat(models.Model):
         }
 
         session = requests.Session()
-        session.cert = company.l10n_es_sii_certificate_id
+        session.cert = company.l10n_es_certificate_ids.filtered("is_valid")[:1]
         session.mount('https://', CertificateAdapter(ciphers=EUSKADI_CIPHERS))
 
         client = zeep.Client(connection_vals['url'], operation_timeout=60, timeout=60, session=session)
@@ -638,7 +638,7 @@ class AccountEdiFormat(models.Model):
 
     def _l10n_es_edi_sii_send(self, invoices, cancel=False):
         # Ensure a certificate is available.
-        certificate = invoices.company_id.l10n_es_sii_certificate_id
+        certificate = invoices.company_id.l10n_es_certificate_ids.filtered("is_valid")[:1]
         if not certificate:
             return {inv: {
                 'error': _("Please configure the certificate for SII."),

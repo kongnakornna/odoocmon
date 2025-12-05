@@ -26,13 +26,6 @@ class TestL10nEsEdiVerifactuCommon(AccountTestInvoicingCommon):
 
         cls.other_currency = cls.setup_other_currency('USD')
 
-        certificate_path = 'l10n_es_edi_verifactu/demo/certificates/Certificado_RPJ_A39200019_CERTIFICADO_ENTIDAD_PRUEBAS_5_Pre.p12'
-        cls.certificate = cls.env['certificate.certificate'].create({
-            'content': base64.encodebytes(misc.file_open(certificate_path, 'rb').read()),
-            'pkcs12_password': '1234',
-            'scope': 'verifactu',
-        })
-
         cls.company = cls.company_data['company']
         cls.company.write({
             'country_id': cls.env.ref('base.es').id,
@@ -41,9 +34,16 @@ class TestL10nEsEdiVerifactuCommon(AccountTestInvoicingCommon):
             # This is needed to have the correct record identifiers on the invoices
             'vat': 'ESA39200019',
             'l10n_es_edi_verifactu_required': True,
-            'l10n_es_edi_verifactu_certificate_ids': [Command.set(cls.certificate.ids)],
             'l10n_es_edi_verifactu_test_environment': True,
         })
+
+        cls.certificate = cls.env['certificate.certificate'].create({
+            'content': base64.encodebytes(misc.file_open('l10n_es/demo/certificate_demo.pfx', 'rb').read()),
+            'pkcs12_password': 'test',
+            'scope': 'spain_edi',
+            'company_id': cls.company.id,
+        })
+
         # Create a second Spanish Company. To ensure we set `IndicadorMultiplesOT` correctly
         cls.company_data_2 = cls.setup_other_company(country_id=cls.env.ref('base.es').id)
 

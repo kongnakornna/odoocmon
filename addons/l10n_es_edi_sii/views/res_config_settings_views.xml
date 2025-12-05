@@ -10,7 +10,7 @@
             </xpath>
             <xpath expr="//block[@name='spain_localization']" position="inside">
                 <!-- Invisible fields -->
-                <field name="l10n_es_sii_certificate_ids" invisible="1"/>
+                <field name="l10n_es_certificate_ids" invisible="1"/>
                 <setting string="Registro de Libros connection SII" company_dependent="1">
                     <div class="content-group">
                         <div class="mt16">
@@ -35,7 +35,7 @@
                             </div>
                             <br/>
                             <div>
-                                <button name="%(l10n_es_edi_sii_certificate_action)d" type="action" class="oe_link">Manage certificates (SII)</button>
+                                <button name="%(l10n_es.l10n_es_certificate_action)d" type="action" class="oe_link">Manage certificates</button>
                             </div>
                         </div>
                     </div>
