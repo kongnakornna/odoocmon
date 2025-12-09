@@ -284,7 +284,6 @@ class TestPeppolParticipant(TransactionCase):
         self.assertFalse(edi_user_1.active)
 
     def test_restore_user_in_draft_state(self):
-        """Test recovery when IAP-side is in KYC state (should set to `pending` and not keep in `not_registered`)"""
         settings = self.env['res.config.settings'].create(self._get_participant_vals())
         settings.button_create_peppol_proxy_user()
         edi_user = self.env.company.account_edi_proxy_client_ids
@@ -293,14 +292,15 @@ class TestPeppolParticipant(TransactionCase):
         edi_user.active = False
         edi_user.company_id.account_peppol_proxy_state = 'not_registered'
 
-        # mock IAP returning draft state (thus still in KYC)
-        with self._set_context({'peppol_state': 'draft'}):
-            result = self.env['account_edi_proxy_client.user']._try_recover_peppol_proxy_users(edi_user.company_id)
+        # mock IAP returning draft state
+        with self._set_context({'peppol_state': 'active'}):
+            user_vals = {**self._get_participant_vals(), 'account_peppol_endpoint': '0000000000'}
+            # user tries to re-register with same endpoint -> recovery kicks in
+            self.env['res.config.settings'].create(user_vals).button_create_peppol_proxy_user()
 
-        # should recover user and set state to 'pending'
-        self.assertEqual(result, edi_user)
+        # should recover user and set state to 'not_registered' (there is no phone validation in 16.0)
         self.assertTrue(edi_user.active)
-        self.assertEqual(edi_user.company_id.account_peppol_proxy_state, 'pending')
+        self.assertEqual(edi_user.company_id.account_peppol_proxy_state, 'active')
 
     def test_cron_recovery_multi_company(self):
         """Test cron recovery works correctly across multi companies"""

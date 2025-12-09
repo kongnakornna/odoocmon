@@ -110,29 +110,20 @@ class AccountEdiProxyClientUser(models.Model):
             return
 
         try:
-            with self.env.cr.savepoint():
-                # fetch state from IAP and update user if relevant
-                # _peppol_get_participant_status ignores errors, and here we want to know if it failed
-                # _make_request_peppol won't commit on no_such_user error
-                proxy_user = user._make_request(f"{user._get_server_url_new()}/api/peppol/1/participant_status")
+            # fetch state from IAP and update user if relevant
+            # _peppol_get_participant_status ignores errors, and here we want to know if it failed
+            # _make_request_peppol won't commit on no_such_user error
+            proxy_user = user._make_request(f"{user._get_server_url_new()}/api/peppol/1/participant_status")
 
-                state_map = {
-                    'active': 'active',
-                    'verified': 'pending',
-                    'rejected': 'rejected',
-                    'canceled': 'canceled',
-                    # IAP-side is still draft (needs phone confirmation)
-                    # set to pending to match normal registration flow
-                    'draft': 'pending'
-                }
+            state_map = {'active': 'active', 'verified': 'pending'}
 
-                if proxy_user.get('peppol_state') in state_map:
-                    user.company_id.account_peppol_proxy_state = state_map[proxy_user['peppol_state']]
-                    user.active = True
-                else:
-                    # NOTE: this shouldn't happen, but if it does, we will have refreshed the token
-                    # but as it's an unknown state, there is not much we can do with that information
-                    return
+            if proxy_user.get('peppol_state') in state_map:
+                user.company_id.account_peppol_proxy_state = state_map[proxy_user['peppol_state']]
+                user.active = True
+            else:
+                # NOTE: this shouldn't happen, but if it does, we will have refreshed the token
+                # but as it's an unknown state, there is not much we can do with that information
+                return
         except AccountEdiProxyError as e:
             _logger.info("Tried unsuccessfully to recover EDI proxy user id=%s (%s)", user.id, e)
         else:
@@ -299,17 +290,21 @@ class AccountEdiProxyClientUser(models.Model):
     def _peppol_get_participant_status(self):
         for edi_user in self:
             try:
-                proxy_user = edi_user._make_request(f"{edi_user._get_server_url_new()}/api/peppol/1/participant_status")
+                response = edi_user._make_request(f"{edi_user._get_server_url_new()}/api/peppol/1/participant_status")
             except AccountEdiProxyError as e:
                 _logger.error('Error while updating Peppol participant status: %s', e)
                 continue
 
-            state_map = {
+            local_state = {
+                'draft': 'not_registered',
                 'active': 'active',
                 'verified': 'pending',
                 'rejected': 'rejected',
-                'canceled': 'canceled',
-            }
+            }.get(response.get('peppol_state'))
 
-            if proxy_user['peppol_state'] in state_map:
-                edi_user.company_id.account_peppol_proxy_state = state_map[proxy_user['peppol_state']]
+            if local_state in ('pending', 'active'):
+                edi_user.company_id.account_peppol_proxy_state = local_state
+            elif local_state in ('rejected', 'not_registered'):
+                edi_user.sudo().company_id._reset_peppol_configuration(soft=True)
+            else:
+                _logger.warning("Received unknown Peppol state '%s' for EDI proxy user id=%s", response.get('peppol_state'), edi_user.id)
