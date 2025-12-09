@@ -4,10 +4,12 @@ import { range } from "@web/core/utils/numbers";
 const HOURS = range(24).map((hour) => [hour, String(hour)]);
 const MINUTES = range(60).map((minute) => [minute, String(minute || 0).padStart(2, "0")]);
 
-export class FloatTimeSelectionPopover extends Component {
+export class HourTimeSelectionPopover extends Component {
     static props = {
         close: { type: Function },
         onTimeChange: { type: Function },
+        fieldName: { type: String },
+        formattedValue: { type: String },
         timeValues: {
             type: Object,
             shape: {
@@ -18,7 +20,7 @@ export class FloatTimeSelectionPopover extends Component {
         },
     };
 
-    static template = "hr_holidays.FloatTimeSelectionPopover";
+    static template = "hr_holidays.HourTimeSelectionPopover";
 
     setup() {
         this.availableHours = HOURS;
