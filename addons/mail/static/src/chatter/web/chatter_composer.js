@@ -13,7 +13,16 @@ export class ChatterComposer extends Composer {
         useEffect(
             () => {
                 const thread = this.props.thread;
-                if (thread.default_subject !== thread.display_name && this.subjectInputRef.el) {
+                if (
+                    thread.default_subject !== thread.display_name &&
+                    // check it isn't just different because wrapped
+                    !(
+                        !thread.default_subject ||
+                        !thread.display_name ||
+                        thread.display_name.startsWith(thread.default_subject.replace("...", ""))
+                    ) &&
+                    this.subjectInputRef.el
+                ) {
                     this.subjectInputRef.el.value = this.props.thread.default_subject;
                 }
             },
