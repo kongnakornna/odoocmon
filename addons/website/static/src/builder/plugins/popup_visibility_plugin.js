@@ -20,6 +20,13 @@ export class PopupVisibilityPlugin extends Plugin {
         clean_for_save_handlers: this.cleanForSave.bind(this),
         on_restore_containers_handlers: this.hidePopupsWithoutTarget.bind(this),
         on_reveal_target_handlers: this.hidePopupsWithoutTarget.bind(this),
+        empty_node_predicates: (el) => {
+            if (!el.matches?.(".s_popup")) {
+                return false;
+            }
+            const popupModalChildrenEls = [...(el.querySelector(".modal-content")?.children ?? [])];
+            return popupModalChildrenEls.every((child) => child.matches(".s_popup_close"));
+        },
     };
 
     setup() {
