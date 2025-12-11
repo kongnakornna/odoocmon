@@ -64,6 +64,8 @@ class DiscussChannel(models.Model):
         # This token should not contain "mail.guest"._cookie_separator value.
         return ''.join(choice('abcdefghijkmnopqrstuvwxyzABCDEFGHIJKLMNPQRSTUVWXYZ23456789') for _i in range(10))
 
+    gito_partner = fields.Many2many("res.partner")
+
     # description
     name = fields.Char('Name', required=True)
     active = fields.Boolean(default=True, help="Set active to false to hide the channel without removing it.")

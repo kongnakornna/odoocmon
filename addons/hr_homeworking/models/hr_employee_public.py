@@ -12,3 +12,4 @@ class HrEmployeePublic(models.Model):
     saturday_location_id = fields.Many2one('hr.work.location', string='Saturday')
     sunday_location_id = fields.Many2one('hr.work.location', string='Sunday')
     today_location_name = fields.Char()
+    usual_work_location_type = fields.Selection(related='employee_id.usual_work_location_type')

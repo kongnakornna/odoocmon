@@ -213,6 +213,7 @@ class TestChannelInternals(MailCommon, HttpCase):
                                     "active": True,
                                     "avatar_128_access_token": self.test_partner._get_avatar_128_access_token(),
                                     "email": "test_customer@example.com",
+                                    "employee_ids": [],
                                     "id": self.test_partner.id,
                                     "im_status": "offline",
                                     "im_status_access_token": self.test_partner._get_im_status_access_token(),
@@ -456,6 +457,9 @@ class TestChannelInternals(MailCommon, HttpCase):
                             "channel_id": {"id": chat.id, "model": "discuss.channel"},
                         },
                     ],
+                    # "hr.employee": [
+                    #     {"id": 1, "leave_date_to": False, "usual_work_location_type": False}
+                    # ],
                     "res.partner": self._filter_partners_fields(
                         {
                             "avatar_128_access_token": self.user_admin.partner_id._get_avatar_128_access_token(),
@@ -469,6 +473,9 @@ class TestChannelInternals(MailCommon, HttpCase):
                             ),
                         },
                     ),
+                    # "res.users": [
+                    #     {"id": self.user_admin.id, "employee_ids": self.user_admin.employee_ids.ids}
+                    # ],
                 },
             },
         ]
