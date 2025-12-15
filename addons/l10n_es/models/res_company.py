@@ -9,3 +9,9 @@ class ResCompany(models.Model):
         help="Over this amount is not legally possible to create a simplified invoice",
         default=400,
     )
+    l10n_es_certificate_ids = fields.One2many(
+        string='Spain EDI signing certificate',
+        comodel_name='certificate.certificate',
+        inverse_name='company_id',
+        domain=[('scope', '=', 'spain_edi')]
+    )

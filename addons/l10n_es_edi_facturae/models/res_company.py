@@ -5,8 +5,6 @@ class ResCompany(models.Model):
     _inherit = 'res.company'
 
     l10n_es_edi_facturae_residence_type = fields.Char(string='Facturae EDI Residency Type Code', related='partner_id.l10n_es_edi_facturae_residence_type')
-    l10n_es_edi_facturae_certificate_ids = fields.One2many(string='Facturae EDI signing certificate',
-        comodel_name='certificate.certificate', inverse_name='company_id', domain=[('scope', '=', 'facturae')])
 
     def _l10n_es_edi_facturae_export_check(self):
         checks = {
@@ -25,7 +23,7 @@ class ResCompany(models.Model):
                         'action_text': _("View Company(s)"),
                         'action': invalid_records._get_records_action(name=_("Check Company Data")),
                     }
-        if invalid_records := self.filtered(lambda company: not company.sudo().l10n_es_edi_facturae_certificate_ids):
+        if invalid_records := self.filtered(lambda company: not company.sudo().l10n_es_certificate_ids):
             errors["l10n_es_edi_company_facturae_certificate_check"] = {
                 'level': 'danger',
                 'message': _("Company must have a valid Factura-e certificate configured."),

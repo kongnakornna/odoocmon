@@ -25,7 +25,6 @@ that extra taxes need to be created for certain exempt/no sujeta reasons.
 You need to configure your certificate and the tax agency.
     """,
     'depends': [
-        'certificate',
         'l10n_es',
         'account_edi',
     ],
@@ -33,11 +32,9 @@ You need to configure your certificate and the tax agency.
         'data/account_edi_data.xml',
 
         'views/account_move_views.xml',
-        'views/l10n_es_edi_sii_certificate_views.xml',
         'views/res_config_settings_views.xml',
     ],
     'demo': [
-        'demo/demo_certificate.xml',
         'demo/demo_company.xml',
     ],
     'author': 'Odoo S.A.',

@@ -12,13 +12,18 @@ from .common import TestEsEdiCommon, mocked_l10n_es_edi_call_web_service_sign
 class TestResequenceSII(TestEsEdiCommon):
     @classmethod
     def setUpClass(cls):
-        cls.startClassPatcher(freeze_time("2019-06-01", tick=True))
         super().setUpClass()
+        cls.startClassPatcher(freeze_time(cls.frozen_today, tick=True))
         cls.classPatch(
             cls.registry["account.edi.format"],
             "_l10n_es_edi_call_web_service_sign",
             mocked_l10n_es_edi_call_web_service_sign,
         )
+        cls.certificate.write({
+            'date_start': '2018-01-01 01:00:00',
+            'date_end': '2021-01-01 01:00:00',
+        })
+
         # Create 2 customer and 2 vendor invoices, in wrong date order
         cls.customer_invoice_2 = cls._create_invoice_es(
             invoice_date="2019-05-15", date="2019-05-15", invoice_line_ids=[{}]

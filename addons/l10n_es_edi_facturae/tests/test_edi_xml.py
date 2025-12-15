@@ -108,7 +108,7 @@ class TestEdiFacturaeXmls(AccountTestInvoicingCommon):
                 'content': b64encode(file_open('l10n_es_edi_facturae/tests/data/certificate_test.pfx', 'rb').read()),
                 'pkcs12_password': 'test',
                 'company_id': cls.company_data['company'].id,
-                'scope': 'facturae',
+                'scope': 'spain_edi',
             })
 
         cls.tax, cls.tax_2 = cls.env['account.tax'].create([{

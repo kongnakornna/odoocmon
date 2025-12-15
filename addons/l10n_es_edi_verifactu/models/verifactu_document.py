@@ -55,7 +55,7 @@ def _get_zeep_operation(company, operation):
 
     if operation == 'registration':
         # Note: using the "certificate" before creating `client` causes an error during the `client` creation
-        session.cert = company.sudo()._l10n_es_edi_verifactu_get_certificate()
+        session.cert = company.sudo().l10n_es_certificate_ids.filtered("is_valid")[:1]
         session.mount('https://', CertificateAdapter(ciphers=EUSKADI_CIPHERS))
 
         service = client.bind(wsdl['service'], wsdl['port'])
@@ -334,7 +334,7 @@ class L10nEsEdiVerifactuDocument(models.Model):
         if vals['cancellation'] and not verifactu_registered:
             errors.append(_("The cancelled record is not Veri*Factu registered (inside Odoo)."))
 
-        certificate = vals['company'].sudo()._l10n_es_edi_verifactu_get_certificate()
+        certificate = vals['company'].sudo().l10n_es_certificate_ids.filtered("is_valid")[:1]
         if not certificate:
             errors.append(_("There is no certificate configured for Veri*Factu on the company."))
 
@@ -1167,7 +1167,7 @@ class L10nEsEdiVerifactuDocument(models.Model):
             errors.append(_("The NIF '%(company_NIF)s' of the company is not exactly 9 characters long.",
                             company_NIF=company_NIF))
 
-        certificate = company.sudo()._l10n_es_edi_verifactu_get_certificate()
+        certificate = company.sudo().l10n_es_certificate_ids.filtered("is_valid")[:1]
         if not certificate:
             errors.append(_("There is no certificate configured for Veri*Factu on the company."))
 

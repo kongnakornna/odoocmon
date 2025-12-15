@@ -10,11 +10,11 @@ class CertificateCertificate(models.Model):
 
     scope = fields.Selection(
         selection_add=[
-            ('facturae', 'Facturae')
+            ('spain_edi', 'Spain EDIs')
         ],
     )
 
-    def _l10n_es_edi_facturae_get_issuer(self):
+    def _l10n_es_get_certificate_issuer(self):
         self.ensure_one()
 
         cert = x509.load_pem_x509_certificate(base64.b64decode(self.pem_certificate))
