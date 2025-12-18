@@ -349,6 +349,20 @@ class HrAttendance(models.Model):
             company_threshold = emp.company_id.overtime_company_threshold / 60.0
             employee_threshold = emp.company_id.overtime_employee_threshold / 60.0
 
+            is_weekly_flexible = bool(calendar and calendar.flexible_hours and calendar.full_time_required_hours)
+            weekly_limit = calendar.full_time_required_hours if is_weekly_flexible else 0.0
+            weekly_buckets = defaultdict(lambda: {
+                'total_worked': 0.0,
+                'dates': set(),
+            })
+            if is_weekly_flexible:
+                for att in all_attendances:
+                    # localize check_in to emp tz then get ISO week
+                    local_dt = att._get_day_start_and_day(emp, att.check_in)[0]
+                    iso_year, iso_week, _ = local_dt.isocalendar()
+                    key = (iso_year, iso_week)
+                    weekly_buckets[key]['total_worked'] += att.worked_hours
+                    weekly_buckets[key]['dates'].add(local_dt.date())
             for day_data in attendance_dates:
                 attendance_date = day_data[1]
                 attendances = attendances_per_day.get(attendance_date, self.browse())
@@ -363,23 +377,27 @@ class HrAttendance(models.Model):
                     continue
 
                 if not unfinished_shifts and attendances:
-                    # The employee usually doesn't work on that day
-                    if not working_times[attendance_date]:
-                        # User does not have any resource_calendar_attendance for that day (week-end for example)
-                        overtime_duration = sum(attendances.mapped('worked_hours'))
-                        overtime_duration_real = overtime_duration
-                    # The employee usually work on that day
+                    if is_weekly_flexible:
+                        overtime_duration = 0
+                        overtime_duration_real = 0
                     else:
-                        # Count time before, during and after 'working hours'
-                        pre_work_time, work_duration, post_work_time, planned_work_duration = attendances._get_pre_post_work_time(emp, working_times, attendance_date)
-                        # Overtime within the planned work hours + overtime before/after work hours is > company threshold
-                        overtime_duration = work_duration - planned_work_duration
-                        if pre_work_time > company_threshold:
-                            overtime_duration += pre_work_time
-                        if post_work_time > company_threshold:
-                            overtime_duration += post_work_time
-                        # Global overtime including the thresholds
-                        overtime_duration_real = sum(attendances.mapped('worked_hours')) - planned_work_duration
+                        # The employee usually doesn't work on that day
+                        if not working_times[attendance_date]:
+                            # User does not have any resource_calendar_attendance for that day (week-end for example)
+                            overtime_duration = sum(attendances.mapped('worked_hours'))
+                            overtime_duration_real = overtime_duration
+                        # The employee usually work on that day
+                        else:
+                            # Count time before, during and after 'working hours'
+                            pre_work_time, work_duration, post_work_time, planned_work_duration = attendances._get_pre_post_work_time(emp, working_times, attendance_date)
+                            # Overtime within the planned work hours + overtime before/after work hours is > company threshold
+                            overtime_duration = work_duration - planned_work_duration
+                            if pre_work_time > company_threshold:
+                                overtime_duration += pre_work_time
+                            if post_work_time > company_threshold:
+                                overtime_duration += post_work_time
+                            # Global overtime including the thresholds
+                            overtime_duration_real = sum(attendances.mapped('worked_hours')) - planned_work_duration
 
                 overtime = overtimes.filtered(lambda o: o.date == attendance_date)
                 if not float_is_zero(overtime_duration, 2) or unfinished_shifts:
@@ -401,6 +419,35 @@ class HrAttendance(models.Model):
                         affected_employees |= overtime.employee_id
                 elif overtime:
                     overtime_to_unlink |= overtime
+                if is_weekly_flexible:
+                    for (iso_year, iso_week), data in weekly_buckets.items():
+                        weekly_worked = data['total_worked']
+                        weekly_overtime = max(0.0, weekly_worked - weekly_limit)
+                        if not weekly_overtime:
+                            continue
+
+                        # Put weekly overtime on the last worked day of that week
+                        week_dates = sorted(data['dates'])
+                        if not week_dates:
+                            continue
+                        week_last_date = week_dates[-1]
+
+                        week_overtime = overtimes.filtered(lambda o: o.date == week_last_date and not o.adjustment)
+                        if week_overtime:
+                            # add on top of any daily overtime that might exist
+                            new_duration = week_overtime.duration + weekly_overtime
+                            week_overtime.sudo().write({
+                                'duration': new_duration,
+                                'duration_real': new_duration,
+                            })
+                            affected_employees |= week_overtime.employee_id
+                        else:
+                            overtime_vals_list.append({
+                                'employee_id': emp.id,
+                                'date': week_last_date,
+                                'duration': weekly_overtime,
+                                'duration_real': weekly_overtime,
+                            })
         created_overtimes = self.env['hr.attendance.overtime'].sudo().create(overtime_vals_list)
         employees_worked_hours_to_compute = (affected_employees.ids +
                                              created_overtimes.employee_id.ids +
