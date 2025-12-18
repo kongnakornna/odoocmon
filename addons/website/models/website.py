@@ -18,6 +18,7 @@ from lxml import etree, html
 from urllib.parse import urlparse
 from werkzeug import urls
 
+from odoo.addons.website.structure_data_defination import SchemaBuilder
 from odoo import api, fields, models, tools, release
 from odoo.addons.website.models.ir_http import sitemap_qs2dom
 from odoo.addons.website.tools import similarity_score, text_from_html, get_base_domain
@@ -2408,3 +2409,55 @@ class Website(models.CachedModel):
             and menu.url not in ('/', '', '#')
             and not menu.url.startswith(('/?', '/#', ' '))
         )
+
+    @api.model
+    def organization_structured_data(self, company=None):
+        """
+        Generate structured data for the organization's information.
+
+        Args:
+            company (res.company): The company for which to generate structured data.
+                If None, uses the website's company.
+        Returns:
+            SchemaBuilder: The structured data schema builder for the organization.
+        """
+        company = company or self.company_id
+        if not company:
+            return False
+        company_name = company.name
+        base_url = self.get_base_url()
+
+        org = SchemaBuilder("Organization").set(
+            name=company_name,
+            url=base_url,
+        )
+
+        logo_url = f"{base_url}/logo.png?company={company.id}"
+        logo = SchemaBuilder("ImageObject").set(url=logo_url)
+        org.add_nested("logo", logo)
+
+        telephone = company.phone.strip() if company.phone else None
+        email = company.email.strip() if company.email else None
+        if telephone or email:
+            contact_point = SchemaBuilder("ContactPoint").set(
+                telephone=telephone,
+                email=email,
+            )
+            org.add_nested("contactPoint", contact_point)
+
+        street = company.street.strip() if company.street else None
+        postal_code = company.zip.strip() if company.zip else None
+        city = company.city.strip() if company.city else None
+        region = company.state_id.name if company.state_id else None
+        country = company.country_id.name if company.country_id else None
+        if any((street, postal_code, city, region, country)):
+            address = SchemaBuilder("PostalAddress").set(
+                street_address=street,
+                postal_code=postal_code,
+                address_locality=city,
+                address_region=region,
+                address_country=country,
+            )
+            org.add_nested("address", address)
+
+        return org
