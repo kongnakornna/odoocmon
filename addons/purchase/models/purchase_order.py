@@ -684,6 +684,10 @@ class PurchaseOrder(models.Model):
     def button_unlock(self):
         self.locked = False
 
+    def button_reset_date_order(self):
+        self.date_order = fields.Datetime.now()
+        self.order_line._compute_price_unit_and_date_planned_and_name()
+
     def _confirmation_error_message(self):
         """ Return whether order can be confirmed or not if not then return error message. """
         self.ensure_one()
