@@ -1525,6 +1525,15 @@ Please change the quantity done or the rounding precision in your settings.""",
             vals['location_dest_id'] = self.location_dest_id.id
         return vals
 
+    def _prepare_merge_move_defaults(self, transfer):
+        self.ensure_one()
+        return {
+            'state': 'confirmed',
+            'picking_id': transfer.id,
+            'origin': transfer.origin,
+            'reference_ids': transfer.move_ids.reference_ids,
+        }
+
     def _should_be_assigned(self):
         self.ensure_one()
         return bool(not self.picking_id and self.picking_type_id)

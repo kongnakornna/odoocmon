@@ -1490,11 +1490,15 @@ class StockPicking(models.Model):
                     and m.package_ids == move.package_ids
                     and abs(m.date - move.date).total_seconds() <= 86400
                 )
+                target_moves = self.env['stock.move']
                 if existing_move:
+                    target_moves |= existing_move
                     existing_move.product_uom_qty += move.product_uom_qty
                 else:
-                    move.picking_id = latest_transfer
+                    moves_vals = move.copy_data(move._prepare_merge_move_defaults(latest_transfer))
+                    target_moves |= self.env['stock.move'].create(moves_vals)
 
+                target_moves._filtered_for_assign()._action_assign()
             message = self.env._(
                 'This transfer has been merged into %(latest_transfer)s.',
                 latest_transfer=latest_transfer._get_html_link(),
@@ -1509,7 +1513,6 @@ class StockPicking(models.Model):
         latest_transfer.message_post(body=merged_message)
         merged_batch_vals = latest_transfer._get_merged_picking_vals()
         latest_transfer.write(merged_batch_vals)
-        latest_transfer.action_assign()
         other_transfers.action_cancel()
 
         return {

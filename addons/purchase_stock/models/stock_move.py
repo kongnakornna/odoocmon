@@ -25,6 +25,11 @@ class StockMove(models.Model):
         distinct_fields += ['purchase_line_id', 'created_purchase_line_ids']
         return distinct_fields
 
+    def _prepare_merge_move_defaults(self, transfer):
+        defaults = super()._prepare_merge_move_defaults(transfer)
+        defaults['purchase_line_id'] = transfer.move_ids.purchase_line_id.id
+        return defaults
+
     @api.model
     def _prepare_merge_negative_moves_excluded_distinct_fields(self):
         return super()._prepare_merge_negative_moves_excluded_distinct_fields() + ['created_purchase_line_ids']
