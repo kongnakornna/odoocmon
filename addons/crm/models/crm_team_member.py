@@ -19,8 +19,8 @@ class CrmTeamMember(models.Model):
     assignment_enabled = fields.Boolean(related="crm_team_id.assignment_enabled")
     assignment_domain = fields.Char('Assignment Domain', tracking=True)
     assignment_domain_preferred = fields.Char('Preference assignment Domain', tracking=True)
-    assignment_optout = fields.Boolean('Pause assignment')
     assignment_max = fields.Integer('Average Leads Capacity (on 30 days)', default=30)
+    assignment_max_enabled = fields.Boolean('Limit maximum numer of assigned leads', default=True)
     lead_day_count = fields.Integer(
         'Leads (last 24h)', compute='_compute_lead_day_count',
         help='Number of leads assigned to this member in the last 24 hours (lost leads excluded)')

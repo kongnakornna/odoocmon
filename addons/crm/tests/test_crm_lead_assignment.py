@@ -609,7 +609,6 @@ class TestLeadAssign(TestLeadAssignCommon):
         sales_team_4_m1 = self.env['crm.team.member'].create({
             'user_id': self.user_sales_salesman.id,
             'crm_team_id': sales_team_4.id,
-            'assignment_max_enabled': True,
             'assignment_max': 30,
         })
 

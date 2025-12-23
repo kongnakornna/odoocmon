@@ -102,8 +102,7 @@ class ChatbotScriptStep(models.Model):
         assignable_user_ids = [
             member.user_id.id
             for member in teams.crm_team_member_ids
-            if not member.assignment_optout
-            and member._get_assignment_quota() > 0
+            if (not member.assignment_max_enabled or member._get_assignment_quota() > 0)
             and lead.filtered_domain(literal_eval(member.assignment_domain or "[]"))
         ]
         previous_operator = discuss_channel.livechat_operator_id

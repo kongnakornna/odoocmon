@@ -23,6 +23,7 @@ class CrmTeam(models.Model):
     use_leads = fields.Boolean('Leads', help="Check this box to filter and qualify incoming requests as leads before converting them into opportunities and assigning them to a salesperson.")
     use_opportunities = fields.Boolean('Pipeline', default=True, help="Check this box to manage a presales process with opportunities.")
     alias_id = fields.Many2one(help="The email address associated with this channel. New emails received will automatically create new leads assigned to the channel.")
+    alias_full_name = fields.Char(related='alias_id.alias_full_name')
     # assignment
     assignment_enabled = fields.Boolean('Lead Assign', compute='_compute_assignment_enabled')
     assignment_auto_enabled = fields.Boolean('Auto Assignment', compute='_compute_assignment_enabled')
@@ -34,6 +35,7 @@ class CrmTeam(models.Model):
         'Assignment Domain', tracking=True,
         help='Additional filter domain when fetching unassigned leads to allocate to the team.')
     # statistics about leads / opportunities / both
+    opportunity_count = fields.Integer(string='Number of assigned leads', compute='_compute_opportunity_count')
     lead_unassigned_count = fields.Integer(
         string='# Unassigned Leads', compute='_compute_lead_unassigned_count')
     lead_all_assigned_month_count = fields.Integer(
@@ -67,6 +69,15 @@ class CrmTeam(models.Model):
         counts = {team.id: count for team, count in leads_data}
         for team in self:
             team.lead_unassigned_count = counts.get(team.id, 0)
+
+    def _compute_opportunity_count(self):
+        leads_data = self.env['crm.lead']._read_group([
+            ('team_id', 'in', self.ids),
+            ('type', '=', 'opportunity'),
+        ], ['team_id'], ['__count'])
+        counts = {team.id: count for team, count in leads_data}
+        for team in self:
+            team.opportunity_count = counts.get(team.id, 0)
 
     @api.depends('crm_team_member_ids.lead_month_count', 'assignment_max')
     def _compute_lead_all_assigned_month_count(self):
@@ -617,7 +628,7 @@ class CrmTeam(models.Model):
 
         for team, leads_to_assign_ids in leads_per_team.items():
             members_to_assign = list(team.crm_team_member_ids.filtered(lambda member:
-                not member.assignment_optout and quota_per_member.get(member, 0) > 0
+                not member.assignment_max_enabled or quota_per_member.get(member, 0) > 0
             ).sorted(key=lambda member: quota_per_member.get(member, 0), reverse=True))
             if not members_to_assign:
                 continue
