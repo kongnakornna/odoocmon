@@ -1560,7 +1560,7 @@ test("progressbar filter state is kept unchanged when domain is updated (records
     expect(".o_kanban_group.o_kanban_group_show").toHaveCount(0);
     expect(queryAllTexts(".o_column_title")).toEqual(["No", "Yes"]);
     expect(getKanbanColumnTooltips(0)).toEqual(["1 blip"]);
-    expect(getKanbanColumnTooltips(1)).toEqual(["1 yop", "1 blip", "1 Other"]);
+    expect(getKanbanColumnTooltips(1)).toEqual(["1 yop", "1 blip", "No activities scheduled"]);
 
     // Apply an active filter
     await contains(".o_kanban_group:nth-child(2) .progress-bar.bg-success").click();
@@ -1586,7 +1586,7 @@ test("progressbar filter state is kept unchanged when domain is updated (records
     expect(".o_kanban_group.o_kanban_group_show").toHaveCount(1);
     expect(queryAllTexts(".o_column_title")).toEqual(["No", "Yes"]);
     expect(getKanbanColumnTooltips(0)).toEqual(["1 blip"]);
-    expect(getKanbanColumnTooltips(1)).toEqual(["1 yop", "1 blip", "1 Other"]);
+    expect(getKanbanColumnTooltips(1)).toEqual(["1 yop", "1 blip", "No activities scheduled"]);
     expect.verifySteps([
         "/web/webclient/translations",
         "/web/webclient/load_menus",
@@ -1633,7 +1633,7 @@ test("progressbar filter state is kept unchanged when domain is updated (emptyin
     expect(queryAllTexts(".o_column_title")).toEqual(["No", "Yes"]);
     expect(getKanbanColumnTooltips(0)).toEqual(["1 blip"]);
     expect(getKanbanRecordTexts(0)).toEqual(["4blip"]);
-    expect(getKanbanColumnTooltips(1)).toEqual(["1 yop", "1 blip", "1 Other"]);
+    expect(getKanbanColumnTooltips(1)).toEqual(["1 yop", "1 blip", "No activities scheduled"]);
     expect(getKanbanRecordTexts(1)).toEqual(["1yop", "2blip", "3gnap"]);
 
     // Apply an active filter
@@ -1641,7 +1641,7 @@ test("progressbar filter state is kept unchanged when domain is updated (emptyin
 
     expect(".o_kanban_group.o_kanban_group_show").toHaveCount(1);
     expect(queryAllTexts(".o_column_title")).toEqual(["No", "Yes"]);
-    expect(getKanbanColumnTooltips(1)).toEqual(["1 yop", "1 blip", "1 Other"]);
+    expect(getKanbanColumnTooltips(1)).toEqual(["1 yop", "1 blip", "No activities scheduled"]);
     expect(getKanbanRecordTexts(1)).toEqual(["1yop"]);
 
     // Add searchdomain to something restricting progressbars' values + emptying the filtered group
@@ -1666,7 +1666,7 @@ test("progressbar filter state is kept unchanged when domain is updated (emptyin
     expect(queryAllTexts(".o_column_title")).toEqual(["No", "Yes"]);
     expect(getKanbanColumnTooltips(0)).toEqual(["1 blip"]);
     expect(getKanbanRecordTexts(0)).toEqual(["4blip"]);
-    expect(getKanbanColumnTooltips(1)).toEqual(["1 yop", "1 blip", "1 Other"]);
+    expect(getKanbanColumnTooltips(1)).toEqual(["1 yop", "1 blip", "No activities scheduled"]);
     expect(getKanbanRecordTexts(1)).toEqual(["1yop", "2blip", "3gnap"]);
     expect.verifySteps([
         "/web/webclient/translations",
@@ -1712,7 +1712,7 @@ test("filtered column counters when dropping in non-matching record", async () =
     expect(queryAllTexts(".o_column_title")).toEqual(["No", "Yes"]);
     expect(getKanbanColumnTooltips(0)).toEqual(["1 blip"]);
     expect(getKanbanRecordTexts(0)).toEqual(["4blip"]);
-    expect(getKanbanColumnTooltips(1)).toEqual(["1 yop", "1 blip", "1 Other"]);
+    expect(getKanbanColumnTooltips(1)).toEqual(["1 yop", "1 blip", "No activities scheduled"]);
     expect(getKanbanRecordTexts(1)).toEqual(["1yop", "2blip", "3gnap"]);
 
     // Apply an active filter
@@ -1735,7 +1735,7 @@ test("filtered column counters when dropping in non-matching record", async () =
     expect(queryAllTexts(".o_column_title")).toEqual(["No", "Yes"]);
     expect(getKanbanColumnTooltips(0)).toEqual([]);
     expect(getKanbanRecordTexts(0)).toEqual([]);
-    expect(getKanbanColumnTooltips(1)).toEqual(["1 yop", "2 blip", "1 Other"]);
+    expect(getKanbanColumnTooltips(1)).toEqual(["1 yop", "2 blip", "No activities scheduled"]);
     expect(getKanbanRecordTexts(1)).toEqual(["1yop", "4blip"]);
     expect.verifySteps([
         "/web/webclient/translations",
@@ -1779,7 +1779,7 @@ test("filtered column is reloaded when dragging out its last record", async () =
     expect(queryAllTexts(".o_column_title")).toEqual(["No", "Yes"]);
     expect(getKanbanColumnTooltips(0)).toEqual(["1 blip"]);
     expect(getKanbanRecordTexts(0)).toEqual(["4blip"]);
-    expect(getKanbanColumnTooltips(1)).toEqual(["1 yop", "1 blip", "1 Other"]);
+    expect(getKanbanColumnTooltips(1)).toEqual(["1 yop", "1 blip", "No activities scheduled"]);
     expect(getKanbanRecordTexts(1)).toEqual(["1yop", "2blip", "3gnap"]);
     expect.verifySteps([
         "/web/webclient/translations",
@@ -1811,7 +1811,7 @@ test("filtered column is reloaded when dragging out its last record", async () =
     expect(queryAllTexts(".o_column_title")).toEqual(["No", "Yes"]);
     expect(getKanbanColumnTooltips(0)).toEqual(["1 yop", "1 blip"]);
     expect(getKanbanRecordTexts(0)).toEqual(["4blip", "1yop"]);
-    expect(getKanbanColumnTooltips(1)).toEqual(["1 blip", "1 Other"]);
+    expect(getKanbanColumnTooltips(1)).toEqual(["1 blip", "No activities scheduled"]);
     expect(getKanbanRecordTexts(1)).toEqual(["2blip", "3gnap"]);
     expect.verifySteps(["web_save", "read_progress_bar", "web_search_read", "web_resequence"]);
 });
@@ -1897,11 +1897,11 @@ test("Color '200' (gray) can be used twice (for false value and another value) i
     expect(".o_kanban_group:nth-child(1) .progress-bar").toHaveCount(2);
     expect(
         queryAll(".o_kanban_group:nth-child(1) .progress-bar").map((el) => el.dataset.tooltip)
-    ).toEqual(["1 blip", "1 Other"]);
+    ).toEqual(["1 blip", "No activities scheduled"]);
     expect(".o_kanban_group:nth-child(2) .progress-bar").toHaveCount(4);
     expect(
         queryAll(".o_kanban_group:nth-child(2) .progress-bar").map((el) => el.dataset.tooltip)
-    ).toEqual(["1 yop", "1 gnap", "1 blip", "1 Other"]);
+    ).toEqual(["1 yop", "1 gnap", "1 blip", "No activities scheduled"]);
     expect(getKanbanCounters()).toEqual(["2", "4"]);
 
     await contains(".o_kanban_group:nth-child(2) .progress-bar").click();
