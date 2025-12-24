@@ -611,6 +611,18 @@ export class ProductPage extends Interaction {
             comparePrice.classList.toggle('d-none', combination.has_discounted_price);
         }
 
+        if (combination.attribute_value_images) {
+            Object.entries(combination.attribute_value_images).forEach(([valueId, imageUrl]) => {
+                const input = parent.querySelector(`input[data-value-id="${valueId}"]`);
+                if (input) {
+                    const label = input.closest('label[name="o_wsale_attribute_image_selector"]');
+                    if (label) {
+                        label.style.backgroundImage = `url(${imageUrl})`;
+                    }
+                }
+            });
+        }
+
         this._toggleDisable(parent, isCombinationPossible);
 
         // Only update the images and tags if the product has changed.

@@ -56,7 +56,7 @@
 
 .css_attribute_image {
     --o-wsale-css-attribute-image__height: 4rem;
-    --o-wsale-css-attribute-image__outline-width: #{$border-width * 2};
+    --o-wsale-css-attribute-image__outline-width: #{$border-width};
 
     height: calc(var(--o-wsale-css-attribute-image__height) - var(--o-wsale-css-attribute-image__outline-width));
     aspect-ratio: 1;
@@ -81,6 +81,23 @@
         --o-wsale-css-attribute-image__height: 3rem;
         --o-wsale-css-attribute-image__outline-width: #{$border-width};
     }
+}
+
+.css_attribute_thumbnail {
+    border: 1px solid var(--o-border-color);
+    border-radius: MIN(var(--o-wsale-product-image-radius), var(--border-radius)) !important;
+    outline: $border-width solid $border-color;
+    aspect-ratio: var(--o-wsale-product-image-ratio, 1);
+    width: 64px;
+    height: auto;
+
+    &:hover, &.active {
+      outline-color: map-get($theme-colors, 'primary');
+    }
+}
+
+.o_wsale_product_page_opt_image_ratio_auto label.css_attribute_thumbnail {
+    min-height: 64px;
 }
 
 .css_not_available_msg {
