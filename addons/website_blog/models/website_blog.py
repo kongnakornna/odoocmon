@@ -5,6 +5,7 @@ from datetime import datetime
 import random
 
 from odoo import api, models, fields, _
+from odoo.addons.website.structure_data_defination import SchemaBuilder, SchemaDefinition, register_schema
 from odoo.addons.website.tools import text_from_html
 from odoo.tools.json import scriptsafe as json_scriptsafe
 from odoo.tools.translate import html_translate
@@ -173,6 +174,147 @@ class BlogPost(models.Model):
         'website.cover_properties.mixin', 'website.searchable.mixin']
     _order = 'id DESC'
     _mail_post_access = 'read'
+
+    def _to_breadcrumb_structured_data(self, website=None):
+        self.ensure_one()
+        website = website or self.env['website'].get_current_website()
+        base_url = website.get_base_url()
+
+        breadcrumb = SchemaBuilder("BreadcrumbList")
+
+        breadcrumb.add_nested(
+            "itemListElement",
+            SchemaBuilder("ListItem").set(
+                position=1,
+                name=website.name or base_url,
+                item=base_url,
+            ),
+        )
+
+        if self.blog_id:
+            breadcrumb.add_nested(
+                "itemListElement",
+                SchemaBuilder("ListItem").set(
+                    position=2,
+                    name=self.blog_id.name,
+                    item=f"{base_url}/blog/{self.env['ir.http']._slug(self.blog_id)}",
+                ),
+            )
+
+        breadcrumb.add_nested(
+            "itemListElement",
+            SchemaBuilder("ListItem").set(
+                position=3,
+                name=self.name,
+                item=f"{base_url}{self.website_url}",
+            ),
+        )
+        return breadcrumb
+
+    def _register_schema_structured_data(self):
+        register_schema(SchemaDefinition(
+            type="Blog",
+            required={"name", "url"},
+            optional={"description", "image", "publisher", "blogPost"},
+            allow_multiple=frozenset({"blogPost"}),
+            nested={"publisher": "Organization", "blogPost": "BlogPosting"},
+        ))
+
+        register_schema(SchemaDefinition(
+            type="BlogPosting",
+            required={"headline", "url", "datePublished"},
+            optional={
+                "description",
+                "image",
+                "articleBody",
+                "author",
+                "publisher",
+                "keywords",
+                "articleSection",
+                "inLanguage",
+                "wordCount",
+                "isPartOf",
+                "dateModified",
+            },
+            nested={
+                "author": "Person",
+                "publisher": "Organization",
+                "isPartOf": "Blog",
+            },
+        ))
+
+    def _to_structured_data(self, website=None):
+        self._register_schema_structured_data()
+        website = website or self.env['website'].get_current_website()
+        base_url = website.get_base_url()
+        company = website.company_id
+
+        def _truncate_text(text, limit=300):
+            if not text:
+                return None
+            stripped = text.strip()
+            if len(stripped) <= limit:
+                return stripped
+            truncated = stripped[:limit].rsplit(' ', 1)[0].rstrip()
+            return f"{truncated}..."
+
+        schemas = []
+
+        for post in self.sudo():
+            post_url = f"{base_url}{post.website_url}"
+
+            description = (
+                post.website_meta_description
+                or post.subtitle
+                or post.teaser_manual
+                or post.teaser
+            )
+
+            content_text = text_from_html(post.content, True) if post.content else None
+            article_body = _truncate_text(content_text)
+            word_count = len(content_text.split()) if content_text else None
+
+            blog_post = SchemaBuilder("BlogPosting").set(
+                headline=post.name,
+                url=post_url,
+                datePublished=SchemaBuilder.datetime(post.publish_on or post.create_date),
+                description=description,
+                articleBody=article_body,
+                image=post._get_background_url(website),
+                dateModified=SchemaBuilder.datetime(post.write_date),
+                keywords=", ".join(post.tag_ids.mapped("name")) if post.tag_ids else None,
+                articleSection=post.blog_id.name if post.blog_id else None,
+                inLanguage=(
+                    (post.website_id.default_lang_id.code if post.website_id else website.default_lang_id.code)
+                    .replace("_", "-")
+                    if website.default_lang_id
+                    else None
+                ),
+                wordCount=word_count,
+            )
+
+            if post.author_id:
+                author = SchemaBuilder("Person").set(
+                    name=post.author_id.display_name or post.author_name
+                )
+                blog_post.add_nested("author", author)
+
+            if company:
+                blog_post.add_nested("publisher", self.env["website"].organization_structured_data(company))
+
+            if post.blog_id:
+                slug = self.env["ir.http"]._slug(post.blog_id)
+                blog = SchemaBuilder("Blog").set(
+                    name=post.blog_id.name,
+                    url=f"{base_url}/blog/{slug}",
+                    description=post.blog_id.subtitle,
+                    image=post.blog_id._get_background_url(website),
+                )
+                blog_post.add_nested("isPartOf", blog)
+
+            schemas.append(blog_post)
+
+        return schemas
 
     def _compute_website_url(self):
         super(BlogPost, self)._compute_website_url()

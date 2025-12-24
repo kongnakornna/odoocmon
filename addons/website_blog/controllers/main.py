@@ -6,8 +6,9 @@ from zoneinfo import ZoneInfo
 import babel.dates
 import werkzeug
 
-from odoo import http, tools, models
+from odoo import http, tools, models, _
 from odoo.addons.website.controllers.main import QueryURL
+from odoo.addons.website.structure_data_defination import SchemaBuilder
 from odoo.fields import Domain
 from odoo.http import request
 from odoo.tools import html2plaintext
@@ -172,6 +173,89 @@ class WebsiteBlog(http.Controller):
             'original_search': fuzzy_search_term and search,
         }
 
+    def _prepare_blog_listing_structured_data(self, website, blog, posts):
+        if not posts:
+            return []
+
+        base_url = website.get_base_url()
+        org_id = f"{base_url}/#organization"
+
+        posts_sd = posts._to_structured_data(website=website)
+        if not posts_sd:
+            return []
+
+        for post_sd in posts_sd:
+            post_sd.values['publisher'] = SchemaBuilder._schema_id_ref("Organization", org_id)
+            if blog:
+                blog_id = f"{base_url}/blog/{blog.id}#primary_blog"
+                post_sd.values['isPartOf'] = SchemaBuilder._schema_id_ref("Blog", blog_id)
+
+        result = []
+
+        company = website.company_id
+
+        if company:
+            result.append(website.organization_structured_data(company))
+
+        if blog:
+            blog_sd = blog._to_structured_data(website=website)
+            blog_sd.values['@id'] = f"{base_url}/blog/{blog.id}#primary_blog"
+            blog_sd.set(blogPost=posts_sd)
+
+            result.append(blog_sd)
+            result.append(
+                self._get_blog_breadcrumb_structured_data(website, blog=blog)
+            )
+        else:
+            collection = SchemaBuilder("CollectionPage").set(
+                name=_("Blog"),
+                url=f"{base_url}{request.httprequest.path}",
+                hasPart=posts_sd,
+            )
+            result.append(collection)
+            result.append(
+                self._get_blog_breadcrumb_structured_data(website)
+            )
+
+        return result
+
+    def _get_blog_breadcrumb_structured_data(self, website, blog=None):
+        base_url = website.get_base_url()
+
+        items = []
+        position = 1
+
+        items.append(
+            SchemaBuilder("ListItem").set(
+                position=position,
+                name=website.name or base_url,
+                item=base_url,
+            ),
+        )
+        position += 1
+
+        blog_listing_url = f"{base_url}/blog"
+        items.append(
+            SchemaBuilder("ListItem").set(
+                position=position,
+                name="Blog",
+                item=blog_listing_url,
+            ),
+        )
+        position += 1
+
+        if blog:
+            slug = self.env["ir.http"]._slug(blog)
+            items.append(
+                SchemaBuilder("ListItem").set(
+                    position=position,
+                    name=blog.name,
+                    item=f"{blog_listing_url}/{slug}",
+                ),
+            )
+
+        return SchemaBuilder("BreadcrumbList").set(itemListElement=items)
+
     def sitemap_blog(env, rule, qs):
         Blog = env['blog.blog']
         website = env['website'].get_current_website()
@@ -227,6 +311,10 @@ class WebsiteBlog(http.Controller):
         if blog:
             values['main_object'] = blog
         values['blog_url'] = QueryURL('/blog', ['blog', 'tag'], blog=blog, tag=tag, date_begin=date_begin, date_end=date_end, search=search)
+
+        structured_data = self._prepare_blog_listing_structured_data(request.website, blog, values.get('posts'))
+        if structured_data:
+            values['blog_ld_json'] = SchemaBuilder.render_structured_data_list(structured_data)
 
         return request.render("website_blog.blog_post_short", values)
 

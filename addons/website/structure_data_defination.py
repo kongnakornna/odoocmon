@@ -1,7 +1,9 @@
 from dataclasses import dataclass, field
+from datetime import timezone
 
 from typing_extensions import Any
 
+from odoo import fields
 from odoo.tools.json import scriptsafe
 
 # ----------------------------
@@ -15,7 +17,7 @@ class SchemaDefinition:
     required: set[str]
     optional: set[str]
     allow_multiple: frozenset[str] = frozenset()
-    nested: dict[str, str] = field(default_factory=dict)
+    nested: dict[str, str | list[str]] = field(default_factory=dict)
 
 # ----------------------------
 # Schema Registry
@@ -32,8 +34,8 @@ SCHEMA_REGISTRY: dict[str, SchemaDefinition] = {
 
     "Organization": SchemaDefinition(
         type="Organization",
-        required={"name"},
-        optional={"url", "logo", "sameAs", "address", "legalName", "taxID", "vatID", "email", "numberOfEmployees", "contactPoint"},
+        required={},
+        optional={"name", "url", "logo", "sameAs", "address", "legalName", "taxID", "vatID", "email", "numberOfEmployees", "contactPoint"},
         nested={
             "logo": "ImageObject",
             "address": "PostalAddress",
@@ -116,6 +118,17 @@ SCHEMA_REGISTRY: dict[str, SchemaDefinition] = {
         type="Country",
         required={"name"},
         optional={"alternateName"},
+    ),
+
+    "CollectionPage": SchemaDefinition(
+        type="CollectionPage",
+        required=set(),
+        optional={"name", "description", "hasPart", "about", "url"},
+        allow_multiple=frozenset({"hasPart"}),
+        nested={
+            "hasPart": ["BlogPosting", "Article", "WebPage", "Product"],
+            "about": "Thing",
+        },
     ),
 }
 
@@ -210,11 +223,40 @@ class SchemaBuilder:
         if missing:
             raise ValueError(f"Missing required fields for '{self.definition.type}': {missing}")
 
+    @staticmethod
+    def datetime(dt):
+        """Return an ISO-8601 string with timezone information.
+
+        Returns:
+            str | bool: Formatted timestamp or ``False`` when ``dt`` is falsy.
+        """
+        if not dt:
+            return False
+        as_datetime = fields.Datetime.to_datetime(dt)
+        if not as_datetime.tzinfo:
+            as_datetime = as_datetime.replace(tzinfo=timezone.utc)
+        return as_datetime.isoformat()
+
     def render_json(self, *, indent: int = 2) -> str:
         return scriptsafe.dumps(
             SchemaRenderer.render(self),
             indent=indent,
         )
+
+    @staticmethod
+    def render_structured_data_list(builders, *, indent=2):
+        if not builders:
+            return False
+        return scriptsafe.dumps(
+            [SchemaRenderer.render(b) for b in builders],
+            indent=indent,
+        )
+
+    @staticmethod
+    def _schema_id_ref(schema_type, _id):
+        ref = SchemaBuilder(schema_type)
+        ref.values['@id'] = _id
+        return ref
 
 
 # ----------------------------
