@@ -34,7 +34,7 @@ SCHEMA_REGISTRY: dict[str, SchemaDefinition] = {
 
     "Organization": SchemaDefinition(
         type="Organization",
-        required={},
+        required=set(),
         optional={"name", "url", "logo", "sameAs", "address", "legalName", "taxID", "vatID", "email", "numberOfEmployees", "contactPoint"},
         nested={
             "logo": "ImageObject",
@@ -153,7 +153,7 @@ class SchemaBuilder:
         if schema_type not in SCHEMA_REGISTRY:
             raise ValueError(f"Unknown schema type: {schema_type}")
         self.definition = SCHEMA_REGISTRY[schema_type]
-        self.values: dict[str, object] = {}
+        self.values: dict[str, Any] = {}
 
     @staticmethod
     def _normalize_key(key: str) -> str:
@@ -210,11 +210,22 @@ class SchemaBuilder:
         expected = self.definition.nested.get(key)
         if expected is None:
             raise ValueError(f"'{key}' does not allow nested schemas")
-        if expected != builder.definition.type:
-            raise ValueError(
-                f"'{key}' expects '{expected}', got '{builder.definition.type}'",
-            )
-        self.values[key] = builder
+        if isinstance(expected, list):
+            if builder.definition.type not in expected:
+                raise ValueError(
+                    f"'{key}' expects one of {expected}, got '{builder.definition.type}'",
+                )
+        else:
+            if builder.definition.type != expected:
+                raise ValueError(
+                    f"'{key}' expects '{expected}', got '{builder.definition.type}'",
+                )
+
+        if key in self.definition.allow_multiple:
+            self.values.setdefault(key, []).append(builder)
+        else:
+            self.values[key] = builder
+
         return self
 
     def validate(self):

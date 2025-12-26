@@ -6,7 +6,7 @@ import random
 
 from odoo import api, models, fields, _
 from odoo.addons.website.structure_data_defination import SchemaBuilder, SchemaDefinition, register_schema
-from odoo.addons.website.tools import text_from_html
+from odoo.addons.website.tools import text_from_html, truncate_text
 from odoo.tools.json import scriptsafe as json_scriptsafe
 from odoo.tools.translate import html_translate
 from odoo.tools import html_escape
@@ -249,15 +249,6 @@ class BlogPost(models.Model):
         base_url = website.get_base_url()
         company = website.company_id
 
-        def _truncate_text(text, limit=300):
-            if not text:
-                return None
-            stripped = text.strip()
-            if len(stripped) <= limit:
-                return stripped
-            truncated = stripped[:limit].rsplit(' ', 1)[0].rstrip()
-            return f"{truncated}..."
-
         schemas = []
 
         for post in self.sudo():
@@ -271,7 +262,7 @@ class BlogPost(models.Model):
             )
 
             content_text = text_from_html(post.content, True) if post.content else None
-            article_body = _truncate_text(content_text)
+            article_body = truncate_text(content_text, 500)
             word_count = len(content_text.split()) if content_text else None
 
             blog_post = SchemaBuilder("BlogPosting").set(

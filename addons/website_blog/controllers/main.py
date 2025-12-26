@@ -418,6 +418,13 @@ class WebsiteBlog(http.Controller):
             'date': date_begin,
             'blog_url': blog_url,
         }
+
+        post_data = blog_post._to_structured_data(website=request.website)
+        breadcrumb_data = blog_post._to_breadcrumb_structured_data(website=request.website)
+        if post_data and breadcrumb_data:
+            post_data.append(breadcrumb_data)
+        if post_data:
+            values['blog_post_ld_json'] = SchemaBuilder.render_structured_data_list(post_data)
         response = request.render("website_blog.blog_post_complete", values)
 
         if blog_post.id not in request.session.get('posts_viewed', []):
