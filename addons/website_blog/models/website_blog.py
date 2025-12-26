@@ -5,7 +5,7 @@ from datetime import datetime
 import random
 
 from odoo import api, models, fields, _
-from odoo.addons.website.structure_data_defination import SchemaBuilder, SchemaDefinition, register_schema
+from odoo.addons.website.structure_data_defination import SchemaBuilder, create_breadcrumbs
 from odoo.addons.website.tools import text_from_html, truncate_text
 from odoo.tools.json import scriptsafe as json_scriptsafe
 from odoo.tools.translate import html_translate
@@ -134,6 +134,23 @@ class BlogBlog(models.Model):
             data['url'] = '/blog/%s' % data['id']
         return results_data
 
+    def _to_structured_data(self, website=None):
+        self.ensure_one()
+        website = website or self.env['website'].get_current_website()
+        base_url = website.get_base_url()
+        slug = self.env["ir.http"]._slug(self)
+        description = self.website_meta_description or self.subtitle
+
+        if not description and self.content:
+            description = text_from_html(self.content, True)
+
+        return SchemaBuilder("Blog").set(
+            name=self.name,
+            url=f"{base_url}/blog/{slug}",
+            description=description,
+            image=self._get_background_url(website),
+        )
+
 
 class BlogTagCategory(models.Model):
     _name = 'blog.tag.category'
@@ -177,74 +194,22 @@ class BlogPost(models.Model):
 
     def _to_breadcrumb_structured_data(self, website=None):
         self.ensure_one()
-        website = website or self.env['website'].get_current_website()
-        base_url = website.get_base_url()
-
-        breadcrumb = SchemaBuilder("BreadcrumbList")
-
-        breadcrumb.add_nested(
-            "itemListElement",
-            SchemaBuilder("ListItem").set(
-                position=1,
-                name=website.name or base_url,
-                item=base_url,
-            ),
-        )
-
+        items = [
+            (website.name or website.get_base_url(), website.get_base_url()),
+        ]
+        # Add blog breadcrumb only if blog exists
         if self.blog_id:
-            breadcrumb.add_nested(
-                "itemListElement",
-                SchemaBuilder("ListItem").set(
-                    position=2,
-                    name=self.blog_id.name,
-                    item=f"{base_url}/blog/{self.env['ir.http']._slug(self.blog_id)}",
-                ),
-            )
-
-        breadcrumb.add_nested(
-            "itemListElement",
-            SchemaBuilder("ListItem").set(
-                position=3,
-                name=self.name,
-                item=f"{base_url}{self.website_url}",
-            ),
-        )
-        return breadcrumb
-
-    def _register_schema_structured_data(self):
-        register_schema(SchemaDefinition(
-            type="Blog",
-            required={"name", "url"},
-            optional={"description", "image", "publisher", "blogPost"},
-            allow_multiple=frozenset({"blogPost"}),
-            nested={"publisher": "Organization", "blogPost": "BlogPosting"},
+            items.append((
+                self.blog_id.name,
+                f"{website.get_base_url()}/blog/{self.env['ir.http']._slug(self.blog_id)}",
+            ))
+        items.append((
+            self.name,
+            f"{website.get_base_url()}{self.website_url}",
         ))
-
-        register_schema(SchemaDefinition(
-            type="BlogPosting",
-            required={"headline", "url", "datePublished"},
-            optional={
-                "description",
-                "image",
-                "articleBody",
-                "author",
-                "publisher",
-                "keywords",
-                "articleSection",
-                "inLanguage",
-                "wordCount",
-                "isPartOf",
-                "dateModified",
-            },
-            nested={
-                "author": "Person",
-                "publisher": "Organization",
-                "isPartOf": "Blog",
-            },
-        ))
+        return create_breadcrumbs(items)
 
     def _to_structured_data(self, website=None):
-        self._register_schema_structured_data()
         website = website or self.env['website'].get_current_website()
         base_url = website.get_base_url()
         company = website.company_id
@@ -268,20 +233,20 @@ class BlogPost(models.Model):
             blog_post = SchemaBuilder("BlogPosting").set(
                 headline=post.name,
                 url=post_url,
-                datePublished=SchemaBuilder.datetime(post.publish_on or post.create_date),
+                date_published=SchemaBuilder.datetime(post.publish_on or post.create_date),
                 description=description,
-                articleBody=article_body,
+                article_body=article_body,
                 image=post._get_background_url(website),
-                dateModified=SchemaBuilder.datetime(post.write_date),
+                date_modified=SchemaBuilder.datetime(post.write_date),
                 keywords=", ".join(post.tag_ids.mapped("name")) if post.tag_ids else None,
-                articleSection=post.blog_id.name if post.blog_id else None,
-                inLanguage=(
+                article_section=post.blog_id.name if post.blog_id else None,
+                in_language=(
                     (post.website_id.default_lang_id.code if post.website_id else website.default_lang_id.code)
                     .replace("_", "-")
                     if website.default_lang_id
                     else None
                 ),
-                wordCount=word_count,
+                word_count=word_count,
             )
 
             if post.author_id:

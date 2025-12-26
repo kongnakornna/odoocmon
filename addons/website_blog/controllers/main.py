@@ -8,7 +8,7 @@ import werkzeug
 
 from odoo import http, tools, models, _
 from odoo.addons.website.controllers.main import QueryURL
-from odoo.addons.website.structure_data_defination import SchemaBuilder
+from odoo.addons.website.structure_data_defination import SchemaBuilder, create_breadcrumbs
 from odoo.fields import Domain
 from odoo.http import request
 from odoo.tools import html2plaintext
@@ -185,10 +185,10 @@ class WebsiteBlog(http.Controller):
             return []
 
         for post_sd in posts_sd:
-            post_sd.values['publisher'] = SchemaBuilder._schema_id_ref("Organization", org_id)
+            post_sd.values['publisher'] = SchemaBuilder.create_id_reference("Organization", org_id)
             if blog:
                 blog_id = f"{base_url}/blog/{blog.id}#primary_blog"
-                post_sd.values['isPartOf'] = SchemaBuilder._schema_id_ref("Blog", blog_id)
+                post_sd.values['isPartOf'] = SchemaBuilder.create_id_reference("Blog", blog_id)
 
         result = []
 
@@ -199,62 +199,38 @@ class WebsiteBlog(http.Controller):
 
         if blog:
             blog_sd = blog._to_structured_data(website=website)
-            blog_sd.values['@id'] = f"{base_url}/blog/{blog.id}#primary_blog"
-            blog_sd.set(blogPost=posts_sd)
+
+            blog_sd.values["@id"] = f"{base_url}/blog/{blog.id}#primary_blog"
+
+            blog_sd.set(
+                publisher=SchemaBuilder.create_id_reference("Organization", org_id),
+                blog_post=posts_sd,
+            )
 
             result.append(blog_sd)
-            result.append(
-                self._get_blog_breadcrumb_structured_data(website, blog=blog)
-            )
+            result.append(self._get_blog_breadcrumb_structured_data(website, blog=blog))
         else:
             collection = SchemaBuilder("CollectionPage").set(
                 name=_("Blog"),
                 url=f"{base_url}{request.httprequest.path}",
-                hasPart=posts_sd,
+                has_part=posts_sd,
             )
             result.append(collection)
-            result.append(
-                self._get_blog_breadcrumb_structured_data(website)
-            )
+            result.append(self._get_blog_breadcrumb_structured_data(website))
 
         return result
 
     def _get_blog_breadcrumb_structured_data(self, website, blog=None):
         base_url = website.get_base_url()
-
-        items = []
-        position = 1
-
-        items.append(
-            SchemaBuilder("ListItem").set(
-                position=position,
-                name=website.name or base_url,
-                item=base_url,
-            ),
-        )
-        position += 1
-
-        blog_listing_url = f"{base_url}/blog"
-        items.append(
-            SchemaBuilder("ListItem").set(
-                position=position,
-                name="Blog",
-                item=blog_listing_url,
-            ),
-        )
-        position += 1
-
+        items = [
+            (website.name or base_url, base_url),
+            ("Blog", f"{base_url}/blog"),
+        ]
         if blog:
             slug = self.env["ir.http"]._slug(blog)
-            items.append(
-                SchemaBuilder("ListItem").set(
-                    position=position,
-                    name=blog.name,
-                    item=f"{blog_listing_url}/{slug}",
-                ),
-            )
+            items.append((blog.name, f"{base_url}/blog/{slug}"))
 
-        return SchemaBuilder("BreadcrumbList").set(itemListElement=items)
+        return create_breadcrumbs(items)
 
     def sitemap_blog(env, rule, qs):
         Blog = env['blog.blog']

@@ -13,6 +13,16 @@ from odoo.tools.json import scriptsafe
 
 @dataclass(frozen=True)
 class SchemaDefinition:
+    """
+    Defines a Schema.org type with its properties and constraints.
+
+    Args:
+        type: Schema.org type name (e.g., "Product", "Organization")
+        required: Set of required property names
+        optional: Set of optional property names
+        allow_multiple: Properties that can have array values
+        nested: Mapping of properties to their nested schema type(s)
+    """
     type: str
     required: set[str]
     optional: set[str]
@@ -130,14 +140,60 @@ SCHEMA_REGISTRY: dict[str, SchemaDefinition] = {
             "about": "Thing",
         },
     ),
+
+    "Thing": SchemaDefinition(
+        type="Thing",
+        required=set(),
+        optional={"name", "description", "url"},
+    ),
+
+    "Blog": SchemaDefinition(
+        type="Blog",
+        required={"name", "url"},
+        optional={"description", "image", "publisher", "blogPost"},
+        allow_multiple=frozenset({"blogPost"}),
+        nested={"publisher": "Organization", "blogPost": "BlogPosting"},
+    ),
+
+    "BlogPosting": SchemaDefinition(
+        type="BlogPosting",
+        required={"headline", "url", "datePublished"},
+        optional={
+            "description",
+            "image",
+            "articleBody",
+            "author",
+            "publisher",
+            "keywords",
+            "articleSection",
+            "inLanguage",
+            "wordCount",
+            "isPartOf",
+            "dateModified",
+        },
+        nested={
+            "author": "Person",
+            "publisher": "Organization",
+            "isPartOf": "Blog",
+        },
+    ),
 }
 
 
 def register_schema(definition: "SchemaDefinition") -> None:
     """
-    Register a schema definition in the global registry.
+    Register a custom schema definition in the global registry.
+
     Args:
-        definition (SchemaDefinition): The schema definition to register.
+        definition: The schema definition to register
+
+    Example:
+        >>> custom = SchemaDefinition(
+        ...     type="CustomProduct",
+        ...     required={"name", "customField"},
+        ...     optional={"description"}
+        ... )
+        >>> register_schema(custom)
     """
     SCHEMA_REGISTRY[definition.type] = definition
 
@@ -147,23 +203,54 @@ def register_schema(definition: "SchemaDefinition") -> None:
 
 
 class SchemaBuilder:
-    __slots__ = ("definition", "values")
+    """
+    Fluent builder for creating Schema.org JSON-LD structures.
 
-    def __init__(self, schema_type: str):
+    Features:
+        - Type-safe property setting with validation
+        - Automatic snake_case to camelCase conversion
+        - Nested schema support with type checking
+        - Multiple value support for array properties
+        - Method chaining for clean API
+
+    Example:
+        >>> product = SchemaBuilder("Product")
+        >>> product.set(name="Laptop", brand="TechCorp", sku="LAP-001")
+        >>>
+        >>> offer = SchemaBuilder("Offer")
+        >>> offer.set(price=999.99, price_currency="USD", availability="InStock")
+        >>> product.add_nested("offers", offer)
+        >>>
+        >>> json_ld = product.render_json()
+    """
+    __slots__ = ("_is_reference", "definition", "values")
+
+    def __init__(self, schema_type: str, *, is_reference: bool = False):
         if schema_type not in SCHEMA_REGISTRY:
             raise ValueError(f"Unknown schema type: {schema_type}")
         self.definition = SCHEMA_REGISTRY[schema_type]
+        self._is_reference = is_reference
         self.values: dict[str, Any] = {}
 
     @staticmethod
     def _normalize_key(key: str) -> str:
         """
         Normalize a property key to JSON-LD format.
+        Converts snake_case to camelCase and handles special cases.
 
         Args:
-            key (str): The property key to normalize.
+            key: The property key (e.g., 'price_currency', 'id')
+
         Returns:
-            str: The normalized key.
+            Normalized key (e.g., 'priceCurrency', '@id')
+
+        Example:
+            >>> SchemaBuilder._normalize_key('price_currency')
+            'priceCurrency'
+            >>> SchemaBuilder._normalize_key('id')
+            '@id'
+            >>> SchemaBuilder._normalize_key('query-input')
+            'query-input'
         """
         if key == 'id':
             return '@id'
@@ -174,14 +261,28 @@ class SchemaBuilder:
 
     def set(self, **kwargs) -> "SchemaBuilder":
         """
-        Set properties on the schema node.
+        Set properties on the schema with validation.
+
+        Properties are automatically converted from snake_case to camelCase.
+        Validates that properties are allowed on the schema type and checks
+        multiple value constraints.
 
         Args:
-            **kwargs: Key-value pairs of properties to set.
+            **kwargs: Property name-value pairs
+
         Returns:
-            SchemaBuilder: The current builder for chaining.
+            Self for method chaining
+
         Raises:
-            ValueError: If a property is not allowed or if multiple values are not allowed.
+            ValueError: If property is not allowed or constraints are violated
+
+        Example:
+            >>> product = SchemaBuilder("Product")
+            >>> product.set(
+            ...     name="Widget",
+            ...     price=29.99,
+            ...     brand="BrandName"
+            ... )
         """
         for raw_key, value in kwargs.items():
             key = self._normalize_key(raw_key)
@@ -198,29 +299,50 @@ class SchemaBuilder:
         """
         Add a nested schema node.
 
+        Validates that the property allows nesting and that the nested schema
+        type matches the expected type(s).
+
         Args:
-            key (str): The property key for the nested schema.
-            builder (SchemaBuilder): The schema builder for the nested schema.
+            key: The property key for the nested schema
+            builder: The schema builder for the nested schema
+
         Returns:
-            SchemaBuilder: The current builder for chaining.
+            Self for method chaining
+
         Raises:
-            ValueError: If the key does not allow nested schemas or if the types do not match.
+            ValueError: If nesting is not allowed or type mismatch
+
+        Example:
+            >>> product = SchemaBuilder("Product")
+            >>> offer = SchemaBuilder("Offer")
+            >>> offer.set(price=99.99, price_currency="USD")
+            >>> product.add_nested("offers", offer)
         """
         key = self._normalize_key(key)
         expected = self.definition.nested.get(key)
+
         if expected is None:
-            raise ValueError(f"'{key}' does not allow nested schemas")
+            available = list(self.definition.nested.keys())
+            raise ValueError(
+                f"Property '{key}' on '{self.definition.type}' does not allow nested schemas"
+                + (f". Nestable properties: {', '.join(available)}" if available else ""),
+            )
+
+        # Validate nested type
         if isinstance(expected, list):
             if builder.definition.type not in expected:
                 raise ValueError(
-                    f"'{key}' expects one of {expected}, got '{builder.definition.type}'",
+                    f"Property '{key}' on '{self.definition.type}' expects one of {expected}, "
+                    f"but got '{builder.definition.type}'",
                 )
         else:
             if builder.definition.type != expected:
                 raise ValueError(
-                    f"'{key}' expects '{expected}', got '{builder.definition.type}'",
+                    f"Property '{key}' on '{self.definition.type}' expects '{expected}', "
+                    f"but got '{builder.definition.type}'",
                 )
 
+        # Add to values (handle multiple)
         if key in self.definition.allow_multiple:
             self.values.setdefault(key, []).append(builder)
         else:
@@ -229,26 +351,80 @@ class SchemaBuilder:
         return self
 
     def validate(self):
-        """Validate that all required fields are present."""
+        """
+        Validate that all required fields are present.
+
+        Recursively validates nested schemas as well.
+
+        Raises:
+            ValueError: If required fields are missing or nested schemas are invalid
+
+        Example:
+            >>> offer = SchemaBuilder("Offer")
+            >>> offer.set(price=99.99)  # Missing priceCurrency
+            >>> offer.validate()  # Raises ValueError
+        """
+        if self._is_reference:
+            return
+        # Check required fields
         missing = self.definition.required - self.values.keys()
         if missing:
-            raise ValueError(f"Missing required fields for '{self.definition.type}': {missing}")
+            raise ValueError(
+                f"Missing required fields for '{self.definition.type}': {', '.join(sorted(missing))}"
+            )
+
+        # Validate nested schemas recursively
+        for key, value in self.values.items():
+            if isinstance(value, SchemaBuilder):
+                value.validate()
+            elif isinstance(value, (list, tuple)):
+                for item in value:
+                    if isinstance(item, SchemaBuilder):
+                        item.validate()
 
     @staticmethod
     def datetime(dt):
-        """Return an ISO-8601 string with timezone information.
+        """
+        Convert datetime to ISO-8601 string with timezone information.
+
+        Args:
+            dt: Datetime object or compatible value
 
         Returns:
-            str | bool: Formatted timestamp or ``False`` when ``dt`` is falsy.
+            ISO-8601 formatted string with timezone, or False if dt is falsy
+
+        Example:
+            >>> from datetime import datetime
+            >>> dt = datetime(2025, 1, 15, 10, 30)
+            >>> SchemaBuilder.datetime(dt)
+            '2025-01-15T10:30:00+00:00'
         """
         if not dt:
             return False
         as_datetime = fields.Datetime.to_datetime(dt)
-        if not as_datetime.tzinfo:
+        if as_datetime and not as_datetime.tzinfo:
             as_datetime = as_datetime.replace(tzinfo=timezone.utc)
-        return as_datetime.isoformat()
+        return as_datetime.isoformat() if as_datetime else None
 
     def render_json(self, *, indent: int = 2) -> str:
+        """
+        Render the schema as JSON-LD string.
+        Validates the schema before rendering.
+
+        Args:
+            indent: JSON indentation level (default: 2)
+
+        Returns:
+            JSON-LD string ready for use in HTML
+
+        Raises:
+            ValueError: If schema validation fails
+
+        Example:
+            >>> product = SchemaBuilder("Product")
+            >>> product.set(name="Widget")
+            >>> json_ld = product.render_json()
+        """
         return scriptsafe.dumps(
             SchemaRenderer.render(self),
             indent=indent,
@@ -256,6 +432,28 @@ class SchemaBuilder:
 
     @staticmethod
     def render_structured_data_list(builders, *, indent=2):
+        """
+        Render multiple schemas as a JSON-LD array.
+
+        Useful when you need multiple schemas on a single page (e.g., Organization + WebSite).
+
+        Args:
+            builders: List of SchemaBuilder instances
+            indent: JSON indentation level (default: 2)
+
+        Returns:
+            JSON-LD array string, or False if builders is empty
+
+        Raises:
+            ValueError: If any schema validation fails
+
+        Example:
+            >>> org = SchemaBuilder("Organization")
+            >>> org.set(name="Example Corp")
+            >>> website = SchemaBuilder("WebSite")
+            >>> website.set(name="Example Site", url="https://example.com")
+            >>> json_ld = SchemaBuilder.render_structured_data_list([org, website])
+        """
         if not builders:
             return False
         return scriptsafe.dumps(
@@ -264,8 +462,33 @@ class SchemaBuilder:
         )
 
     @staticmethod
-    def _schema_id_ref(schema_type, _id):
-        ref = SchemaBuilder(schema_type)
+    def create_id_reference(schema_type, _id):
+        """
+        Create a schema reference by @id (for avoiding duplication).
+
+        Useful when you want to reference an entity defined elsewhere on the page.
+
+        Args:
+            schema_type: The schema type
+            id_value: The @id value (URL)
+
+        Returns:
+            SchemaBuilder with only @id set
+
+        Example:
+            >>> # Define organization once
+            >>> org = SchemaBuilder("Organization")
+            >>> org.set(id="https://example.com/#organization", name="Example Corp")
+            >>>
+            >>> # Reference it elsewhere
+            >>> person = SchemaBuilder("Person")
+            >>> org_ref = SchemaBuilder.create_id_reference(
+            ...     "Organization",
+            ...     "https://example.com/#organization"
+            ... )
+            >>> person.add_nested("worksFor", org_ref)
+        """
+        ref = SchemaBuilder(schema_type, is_reference=True)
         ref.values['@id'] = _id
         return ref
 
@@ -282,10 +505,14 @@ class SchemaRenderer:
         Render a SchemaBuilder to a JSON-LD dictionary.
 
         Args:
-            builder (SchemaBuilder): The schema node to render.
-            include_context (bool, optional): Whether to include the @context key. Defaults to True.
+            builder: The schema node to render
+            include_context: Whether to include the @context key (default: True)
+
         Returns:
-            dict: The JSON-LD representation of the schema.
+            JSON-LD dictionary
+
+        Raises:
+            ValueError: If validation fails
         """
         builder.validate()
         data: dict[str, Any] = {
@@ -314,7 +541,7 @@ class SchemaRenderer:
         Returns:
             The normalized value, or None if the value should be omitted.
         """
-        if value in (None, False):
+        if value is None or value is False:
             return None
         if isinstance(value, SchemaBuilder):
             return SchemaRenderer.render(value, include_context=False)
@@ -322,3 +549,33 @@ class SchemaRenderer:
             normalized = [SchemaRenderer._normalize(v) for v in value if v not in (None, False)]
             return normalized or None
         return value
+
+
+def create_breadcrumbs(items: list[tuple[str, str] | None]) -> SchemaBuilder:
+    """
+    Quick helper to create a BreadcrumbList.
+
+    Args:
+        items: List of (name, url) tuples (None items are automatically filtered)
+
+    Returns:
+        SchemaBuilder for BreadcrumbList
+
+    Example:
+        >>> breadcrumbs = create_breadcrumbs([
+        ...     ("Home", "https://example.com/"),
+        ...     ("Products", "https://example.com/products") if show_products else None,
+        ...     ("Widget", "https://example.com/products/widget")
+        ... ])
+    """
+    breadcrumbs = SchemaBuilder("BreadcrumbList")
+
+    # Filter out None items
+    valid_items = [item for item in items if item is not None]
+
+    for position, (name, url) in enumerate(valid_items, start=1):
+        item = SchemaBuilder("ListItem")
+        item.set(position=position, name=name, item=url)
+        breadcrumbs.add_nested("itemListElement", item)
+
+    return breadcrumbs
