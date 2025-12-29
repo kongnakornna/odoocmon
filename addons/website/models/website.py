@@ -2411,7 +2411,7 @@ class Website(models.CachedModel):
         )
 
     @api.model
-    def organization_structured_data(self, company=None):
+    def organization_structured_data(self, company=None, with_id=False):
         """
         Generate structured data for the organization's information.
 
@@ -2421,7 +2421,7 @@ class Website(models.CachedModel):
         Returns:
             SchemaBuilder: The structured data schema builder for the organization.
         """
-        company = company or self.company_id
+        company = company.sudo() if company else self.company_id.sudo()
         if not company:
             return False
         company_name = company.name
@@ -2431,6 +2431,9 @@ class Website(models.CachedModel):
             name=company_name,
             url=base_url,
         )
+
+        if with_id:
+            org.set(id=f"{base_url}/#organization")
 
         logo_url = f"{base_url}/logo.png?company={company.id}"
         logo = SchemaBuilder("ImageObject").set(url=logo_url)

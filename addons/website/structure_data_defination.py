@@ -68,7 +68,7 @@ SCHEMA_REGISTRY: dict[str, SchemaDefinition] = {
 
     "WebPage": SchemaDefinition(
         type="WebPage",
-        required={"@id"},  # canonical URL
+        required=set(),
         optional={"name", "description", "lastReviewed"},
     ),
 
@@ -145,6 +145,73 @@ SCHEMA_REGISTRY: dict[str, SchemaDefinition] = {
         type="Thing",
         required=set(),
         optional={"name", "description", "url"},
+    ),
+
+    "Product": SchemaDefinition(
+        type="Product",
+        required={"name"},
+        optional={
+            "description", "image", "sku", "gtin", "gtin13", "brand",
+            "offers", "category", "mpn", "review", "aggregateRating", "url",
+        },
+        allow_multiple=frozenset({"offers", "review"}),
+        nested={
+            "brand": "Organization",
+            "offers": "Offer",
+            "review": "Review",
+            "aggregateRating": "AggregateRating",
+        },
+    ),
+
+    "Offer": SchemaDefinition(
+        type="Offer",
+        required={"price", "priceCurrency"},
+        optional={
+            "url", "itemCondition", "priceValidUntil", "seller",
+            "eligibleRegion", "validFrom", "sku", "availability",
+        },
+        nested={
+            "seller": "Organization",
+            "eligibleRegion": "Country",
+        },
+    ),
+
+    "Review": SchemaDefinition(
+        type="Review",
+        required={"author", "reviewBody", "reviewRating"},
+        optional={"datePublished", "publisher", "itemReviewed", "name"},
+        nested={
+            "author": "Person",
+            "publisher": "Organization",
+            "itemReviewed": "Product",
+            "reviewRating": "Rating",
+        },
+    ),
+
+    "Rating": SchemaDefinition(
+        type="Rating",
+        required={"ratingValue"},
+        optional={"bestRating", "worstRating"},
+    ),
+
+    "AggregateRating": SchemaDefinition(
+        type="AggregateRating",
+        required={"ratingValue", "reviewCount"},
+        optional={"bestRating", "worstRating", "ratingCount"},
+    ),
+
+    "ProductGroup": SchemaDefinition(
+        type="ProductGroup",
+        required={"name"},
+        optional={
+            "description", "image", "brand", "hasVariant",
+            "url", "sku", "productGroupID", "variesBy",
+        },
+        allow_multiple=frozenset({"hasVariant", "variesBy"}),
+        nested={
+            "brand": "Organization",
+            "hasVariant": "Product",
+        },
     ),
 
     "Blog": SchemaDefinition(
@@ -257,6 +324,12 @@ class SchemaBuilder:
         if "_" not in key:
             return key
         parts = key.split("_")
+        if parts[-1] == "id":
+            return (
+                parts[0]
+                + "".join(p.capitalize() for p in parts[1:-1])
+                + "ID"
+            )
         return parts[0] + "".join(p.capitalize() for p in parts[1:])
 
     def set(self, **kwargs) -> "SchemaBuilder":
@@ -286,7 +359,7 @@ class SchemaBuilder:
         """
         for raw_key, value in kwargs.items():
             key = self._normalize_key(raw_key)
-            if key not in self.definition.required and key not in self.definition.optional:
+            if key not in self.definition.required and key not in self.definition.optional and key not in {"@id"}:
                 raise ValueError(
                     f"Property '{key}' is not allowed on schema '{self.definition.type}'",
                 )
@@ -370,7 +443,7 @@ class SchemaBuilder:
         missing = self.definition.required - self.values.keys()
         if missing:
             raise ValueError(
-                f"Missing required fields for '{self.definition.type}': {', '.join(sorted(missing))}"
+                f"Missing required fields for '{self.definition.type}': {', '.join(sorted(missing))}",
             )
 
         # Validate nested schemas recursively
