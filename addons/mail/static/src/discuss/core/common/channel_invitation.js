@@ -8,6 +8,39 @@ import { _t } from "@web/core/l10n/translation";
 import { useService } from "@web/core/utils/hooks";
 import { useDebounced } from "@web/core/utils/timing";
 
+/**
+ * Copies the invitation link to clipboard
+ * @param {string} invitationLink - The invitation link to copy
+ * @param {boolean} [isPip] - Whether we're in PIP mode
+ * @param {Window} [pipWindow] - The PIP window object
+ * @param {Function} notificationService - Notification service to use
+ * @returns {Promise<void>}
+ */
+export async function copyInvitationLink({
+    invitationLink,
+    isPip,
+    pipWindow,
+    notificationService,
+}) {
+    if (!invitationLink) {
+        notificationService?.add(_t("Invitation link is not available."), { type: "danger" });
+        return;
+    }
+    let notification = _t("Invitation link copied!");
+    let type = "success";
+    const clipboard =
+        isPip && pipWindow?.navigator?.clipboard
+            ? pipWindow.navigator.clipboard
+            : navigator.clipboard;
+    try {
+        await clipboard.writeText(invitationLink);
+    } catch {
+        notification = _t("Invitation link copy failed (Permission denied?)!");
+        type = "danger";
+    }
+    notificationService?.add(notification, { type });
+}
+
 export class ChannelInvitation extends Component {
     static components = { ImStatus, ActionPanel };
     static defaultProps = { hasSizeConstraints: false };
@@ -189,18 +222,10 @@ export class ChannelInvitation extends Component {
     }
 
     async onClickCopy(ev) {
-        let notification = _t("Invitation link copied!");
-        let type = "success";
-        const clipboard = this.env.inDiscussCallView?.isPip
-            ? this.rtc.pipService.pipWindow?.navigator.clipboard
-            : navigator.clipboard;
-        try {
-            await clipboard.writeText(this.props.channel.invitationLink);
-        } catch {
-            notification = _t("Invitation link copy failed (Permission denied?)!");
-            type = "danger";
-        }
-        this.notification.add(notification, { type });
+        await copyInvitationLink({
+            invitationLink: this.props.channel.invitationLink,
+            notificationService: this.notification,
+        });
     }
 
     async onClickInvite() {

@@ -1,7 +1,10 @@
 import { ACTION_TAGS } from "@mail/core/common/action";
 import { registerThreadAction } from "@mail/core/common/thread_actions";
 import { AttachmentPanel } from "@mail/discuss/core/common/attachment_panel";
-import { ChannelInvitation } from "@mail/discuss/core/common/channel_invitation";
+import {
+    ChannelInvitation,
+    copyInvitationLink,
+} from "@mail/discuss/core/common/channel_invitation";
 import { ChannelMemberList } from "@mail/discuss/core/common/channel_member_list";
 import { DeleteThreadDialog } from "@mail/discuss/core/common/delete_thread_dialog";
 import { NotificationSettings } from "@mail/discuss/core/common/notification_settings";
@@ -158,6 +161,12 @@ registerThreadAction("invite-people", {
         channel,
     }),
     actionPanelOpen({ owner, store, channel }) {
+        if (owner.env.pipWindow) {
+            if (this.actions) {
+                this.actions.activeAction = null;
+            }
+            return;
+        }
         if (owner.isDiscussSidebarChannelActions) {
             store.env.services.dialog?.add(ChannelActionDialog, {
                 title: channel.displayName,
@@ -180,9 +189,21 @@ registerThreadAction("invite-people", {
             owner.props.chatWindow ? "bg-inherit" : ""
         } bg-100 border border-secondary`,
     condition: ({ channel, owner }) =>
-        channel && (!owner.props.chatWindow || owner.props.chatWindow.isOpen),
+        channel &&
+        (!owner.props.chatWindow || owner.props.chatWindow.isOpen) &&
+        (!owner.env.pipWindow || channel?.invitationLink),
     icon: "oi oi-fw oi-user-plus",
-    name: _t("Invite People"),
+    name: ({ owner }) => (owner.env.pipWindow ? _t("Copy Invite Link") : _t("Invite People")),
+    onSelected: async ({ store, channel, owner }) => {
+        if (owner.env.pipWindow) {
+            await copyInvitationLink({
+                invitationLink: channel.invitationLink,
+                isPip: true,
+                pipWindow: owner.env.pipWindow,
+                notificationService: store.env.services.notification,
+            });
+        }
+    },
     sequence: ({ owner }) => (owner.isDiscussSidebarChannelActions ? 20 : 10),
     sequenceGroup: 20,
     setup({ owner }) {

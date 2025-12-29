@@ -18,10 +18,15 @@ export class MeetingSideActions extends Component {
 
     setup() {
         this.store = useService("mail.store");
+        this.rtc = useService("discuss.rtc");
         useSubEnv({ inMeetingSideActions: true });
     }
 
     computeActions() {
+        if (this.rtc.isPipMode) {
+            this.actions = [];
+            return;
+        }
         const quickThreadActionIds = ["invite-people", "meeting-chat"];
         const threadActions = this.props.threadActions;
         const { quick, other, group } = threadActions.partition;
