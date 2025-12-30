@@ -9,6 +9,7 @@
  * - Communicate with the iframe's interaction service
  */
 
+import { queryOne } from "@odoo/hoot-dom";
 import { loadBundle } from "@web/core/assets";
 import { session } from "@web/session";
 
@@ -43,7 +44,8 @@ const IFRAME_BOOTSTRAP_CODE = `
             
             const { registry } = odoo.loader.modules.get('@web/core/registry');
             const interactionRegistry = registry.category('public.interactions');
-            
+            const interactionEditRegistry = window.__enableEditInteractions ?
+                registry.category('public.interactions.edit') : null;
             for (const [patchName, patchFn] of Object.entries(window.__iframeInteractionPatches)) {
                 if (window.__patchedInteractions.has(patchName)) {
                     // Already patched
@@ -53,7 +55,18 @@ const IFRAME_BOOTSTRAP_CODE = `
                 // Look for the interaction in registry
                 if (interactionRegistry.content && interactionRegistry.content[patchName]) {
                     try {
-                        const InteractionClass = interactionRegistry.content[patchName][1];
+                        let InteractionClass = interactionRegistry.content[patchName][1];
+
+                        // Apply edit mixin if available
+                        if (interactionEditRegistry?.content?.[patchName]) {
+                            const editEntry = interactionEditRegistry.content[patchName][1];
+                            if (editEntry.mixin && typeof editEntry.mixin === 'function') {
+                                // Create a new class with the mixin applied
+                                InteractionClass = editEntry.mixin(InteractionClass);
+                                // Update the registry with the mixed class
+                                interactionRegistry.content[patchName][1] = InteractionClass;
+                            }
+                        }
                         
                         // Call the patch function with the class
                         const patchObj = patchFn(InteractionClass);
@@ -163,11 +176,18 @@ const IFRAME_BOOTSTRAP_CODE = `
  * @param {string[]} options.whitelistInteractions - Array of interaction names to load
  * @param {Object.<string, Function>} options.patches - Patches to apply to interactions
  * @param {boolean} options.loadFrontendAssets - Whether to load web.assets_frontend (default: true)
+ * @param {boolean} options.enableEditInteractions - Whether to load and apply edit mixins (default: false)
  * @returns {Promise<Object>} API object for interacting with iframe's interaction service
  */
 export async function setupInteractionsInIframe(iframe, options = {}) {
     // eslint-disable-next-line no-unused-vars
-    const { whitelistInteractions = [], patches = {}, loadFrontendAssets = true } = options;
+    const {
+        // eslint-disable-next-line no-unused-vars
+        whitelistInteractions = [],
+        patches = {},
+        loadFrontendAssets = true,
+        enableEditInteractions = false,
+    } = options;
 
     const iframeDoc = iframe.contentDocument;
     const iframeWindow = iframe.contentWindow;
@@ -175,6 +195,7 @@ export async function setupInteractionsInIframe(iframe, options = {}) {
     // 1. Register patches FIRST - before any code runs
     // Store patch functions directly on iframe window so they're available when needed
     iframeWindow.__iframeInteractionPatches = iframeWindow.__iframeInteractionPatches || {};
+    iframeWindow.__enableEditInteractions = enableEditInteractions;
 
     // Store all patch functions on the iframe window
     for (const [interactionName, patchFn] of Object.entries(patches)) {
@@ -208,6 +229,52 @@ export async function setupInteractionsInIframe(iframe, options = {}) {
             targetDoc: iframeDoc,
             js: true, // Enable JS loading
         });
+
+        // 4b. If edit interactions are enabled, load the builder iframe bundle
+        // which contains all edit interactions
+        if (enableEditInteractions) {
+            await loadBundle("website.assets_inside_builder_iframe", {
+                targetDoc: queryOne("iframe[data-src^='/website/force/1']").contentDocument,
+                js: true,
+            });
+
+            // Wait for bundles to fully load
+            await new Promise((resolve) => setTimeout(resolve, 100));
+
+            // Activate edit mode via website_edit service
+            // This properly applies mixins using buildEditableInteractions()
+            const activateEditScript = iframeDoc.createElement("script");
+            activateEditScript.type = "text/javascript";
+            activateEditScript.textContent = `
+                (function() {
+                    // Wait for website_edit service to be available
+                    const waitForService = setInterval(() => {
+                        try {
+                            const websiteEdit = odoo.loader.modules.get('@website/core/website_edit_service');
+                            if (websiteEdit && websiteEdit.websiteEditService) {
+                                clearInterval(waitForService);
+
+                                // Get the service instance
+                                const env = odoo.__WOWL_DEBUG__?.root?.env;
+                                debugger
+                                if (env?.services?.website_edit) {
+                                    const target = document.querySelector('#wrapwrap') || document.body;
+                                    env.services.website_edit.update(target, 'edit');
+                                }
+                            }
+                        } catch (e) {
+                            // Service not ready yet
+                        }
+                    }, 50);
+
+                    // Timeout after 2 seconds
+                    setTimeout(() => clearInterval(waitForService), 2000);
+                })();
+            `;
+            iframeDoc.head.appendChild(activateEditScript);
+            // Wait for edit mode activation
+            await new Promise((resolve) => setTimeout(resolve, 200));
+        }
     }
 
     // 5. Give interactions a moment to initialize, then apply patches if not done yet
