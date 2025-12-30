@@ -91,12 +91,6 @@ SCHEMA_REGISTRY: dict[str, SchemaDefinition] = {
         nested={"address": "PostalAddress"},
     ),
 
-    "PropertyValue": SchemaDefinition(
-        type="PropertyValue",
-        required={"name", "value"},
-        optional=set(),
-    ),
-
     "QuantitativeValue": SchemaDefinition(
         type="QuantitativeValue",
         required={"unitText"},
@@ -242,6 +236,35 @@ SCHEMA_REGISTRY: dict[str, SchemaDefinition] = {
             "author": "Person",
             "publisher": "Organization",
             "isPartOf": "Blog",
+        },
+    ),
+
+    "PropertyValue": SchemaDefinition(
+        type="PropertyValue",
+        required={"name", "value"},
+        optional=set(),
+    ),
+
+    "JobPosting": SchemaDefinition(
+        type="JobPosting",
+        required={
+            "title", "datePosted", "description",
+            "hiringOrganization", "jobLocation",
+        },
+        optional={
+            "employmentType", "validThrough", "baseSalary",
+            "jobLocationType", "applicantLocationRequirements",
+            "incentiveCompensation", "industry", "workHours",
+            "educationRequirements", "experienceRequirements",
+            "skills", "responsibilities", "jobBenefits",
+            "url", "identifier", "directApply",
+        },
+        allow_multiple=frozenset({"employmentType"}),
+        nested={
+            "hiringOrganization": "Organization",
+            "jobLocation": "Place",
+            "baseSalary": "MonetaryAmount",
+            "identifier": "PropertyValue",
         },
     ),
 }

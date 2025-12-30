@@ -2439,28 +2439,64 @@ class Website(models.CachedModel):
         logo = SchemaBuilder("ImageObject").set(url=logo_url)
         org.add_nested("logo", logo)
 
-        telephone = company.phone.strip() if company.phone else None
-        email = company.email.strip() if company.email else None
-        if telephone or email:
-            contact_point = SchemaBuilder("ContactPoint").set(
-                telephone=telephone,
-                email=email,
-            )
+        contact_point = self.contact_structured_data(company)
+        if contact_point:
             org.add_nested("contactPoint", contact_point)
 
-        street = company.street.strip() if company.street else None
-        postal_code = company.zip.strip() if company.zip else None
-        city = company.city.strip() if company.city else None
-        region = company.state_id.name if company.state_id else None
-        country = company.country_id.name if company.country_id else None
-        if any((street, postal_code, city, region, country)):
-            address = SchemaBuilder("PostalAddress").set(
-                street_address=street,
-                postal_code=postal_code,
-                address_locality=city,
-                address_region=region,
-                address_country=country,
-            )
+        address = self.postal_address_structured_data(company)
+        if address:
             org.add_nested("address", address)
 
         return org
+
+    @api.model
+    def contact_structured_data(self, company=None):
+        """
+        Generate structured data for the contact point of a company.
+
+        Args:
+            company (res.company): The company for which to generate contact point structured data.
+        Returns:
+            SchemaBuilder: The structured data schema builder for the contact point.
+        """
+        company = company.sudo() if company else self.company_id.sudo()
+        if not company:
+            return False
+        telephone = company.phone.strip() if company.phone else None
+        email = company.email.strip() if company.email else None
+        if telephone or email:
+            return SchemaBuilder("ContactPoint").set(
+                telephone=telephone,
+                email=email,
+            )
+        return None
+
+    @api.model
+    def postal_address_structured_data(self, company=None):
+        """
+        Generate structured data for the postal address of a company.
+
+        Args:
+            company (res.company): The company for which to generate postal address structured data.
+        Returns:
+            SchemaBuilder: The structured data schema builder for the postal address.
+        """
+        company = company.sudo() if company else self.company_id.sudo()
+        if not company:
+            return False
+        street = company.street.strip() if company.street else None
+        street2 = company.street2.strip() if company.street2 else None
+        city = company.city.strip() if company.city else None
+        zip_code = company.zip.strip() if company.zip else None
+        state = company.state_id.code if company.state_id else None
+        country = company.country_id.code if company.country_id else None
+
+        if street or street2 or city or zip_code or state or country:
+            return SchemaBuilder("PostalAddress").set(
+                street_address=" ".join(filter(None, [street, street2])),
+                address_locality=city,
+                postal_code=zip_code,
+                address_region=state,
+                address_country=country,
+            )
+        return None
