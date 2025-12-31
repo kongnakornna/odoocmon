@@ -45,7 +45,11 @@ SCHEMA_REGISTRY: dict[str, SchemaDefinition] = {
     "Organization": SchemaDefinition(
         type="Organization",
         required=set(),
-        optional={"name", "url", "logo", "sameAs", "address", "legalName", "taxID", "vatID", "email", "numberOfEmployees", "contactPoint"},
+        optional={
+            "name", "url", "logo", "sameAs", "address", "legalName",
+            "taxID", "vatID", "email", "numberOfEmployees", "contactPoint",
+        },
+        allow_multiple=frozenset({"sameAs", "contactPoint"}),
         nested={
             "logo": "ImageObject",
             "address": "PostalAddress",
@@ -266,6 +270,35 @@ SCHEMA_REGISTRY: dict[str, SchemaDefinition] = {
             "baseSalary": "MonetaryAmount",
             "identifier": "PropertyValue",
         },
+    ),
+
+    "QAPage": SchemaDefinition(
+        type="QAPage",
+        required={"mainEntity"},
+        optional={"name", "description", "url"},
+        nested={"mainEntity": "Question"},
+    ),
+
+    "Question": SchemaDefinition(
+        type="Question",
+        required={"name", "text", "answerCount", "author"},
+        optional={
+            "upvoteCount", "datePublished", "url", "acceptedAnswer",
+            "suggestedAnswer",
+        },
+        allow_multiple=frozenset({"suggestedAnswer"}),
+        nested={
+            "author": "Person",
+            "acceptedAnswer": "Answer",
+            "suggestedAnswer": "Answer",
+        },
+    ),
+
+    "Answer": SchemaDefinition(
+        type="Answer",
+        required={"text", "datePublished", "author", "url"},
+        optional={"upvoteCount"},
+        nested={"author": "Person"},
     ),
 }
 

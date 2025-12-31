@@ -195,7 +195,7 @@ class WebsiteBlog(http.Controller):
         company = website.company_id
 
         if company:
-            result.append(website.organization_structured_data(company))
+            result.append(website.organization_structured_data(company, with_id=True))
 
         if blog:
             blog_sd = blog._to_structured_data(website=website)
@@ -224,7 +224,7 @@ class WebsiteBlog(http.Controller):
         base_url = website.get_base_url()
         items = [
             (website.name or base_url, base_url),
-            ("Blog", f"{base_url}/blog"),
+            (_("Blog"), f"{base_url}/blog"),
         ]
         if blog:
             slug = self.env["ir.http"]._slug(blog)

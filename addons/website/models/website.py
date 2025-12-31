@@ -2434,6 +2434,18 @@ class Website(models.CachedModel):
 
         if with_id:
             org.set(id=f"{base_url}/#organization")
+        social_handle_urls = {
+            'social_facebook': self.social_facebook,
+            'social_linkedin': self.social_linkedin,
+            'social_twitter': self.social_twitter,
+            'social_instagram': self.social_instagram,
+            'social_tiktok': self.social_tiktok,
+            'social_youtube': self.social_youtube,
+            'social_github': self.social_github,
+            'social_discord': self.social_discord,
+        }
+        if social_handle_urls:
+            org.set(same_as=list(social_handle_urls.values()))
 
         logo_url = f"{base_url}/logo.png?company={company.id}"
         logo = SchemaBuilder("ImageObject").set(url=logo_url)
