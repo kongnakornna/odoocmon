@@ -723,12 +723,35 @@ export class SelectionPlugin extends Plugin {
 
     isNodeContentsFullySelected(node) {
         const selection = this.getEditableSelection();
+        // In empty blocks (e.g. <p><br></p>), Ctrl+A produces a collapsed
+        // DOM selection. Since no actual range is selected.
+        if (selection.isCollapsed) {
+            return false;
+        }
+
         const range = new Range();
         range.setStart(selection.startContainer, selection.startOffset);
-        range.setEnd(selection.endContainer, selection.endOffset);
+        // Adjust the range end if it ends with a <br>.
+        const { endContainer, endOffset } = selection;
+        if (endContainer.childNodes?.[endOffset]?.nodeName === "BR") {
+            range.setEnd(endContainer, endOffset + 1);
+        } else {
+            range.setEnd(endContainer, endOffset);
+        }
+
+        // Custom rules.
+        if (
+            this.getResource("fully_selected_node_predicates")?.some((cb) =>
+                cb(node, selection, range)
+            )
+        ) {
+            return true;
+        }
 
         const firstLeafNode = firstLeaf(node);
         const lastLeafNode = lastLeaf(node);
+
+        // Default rule: range must cover the full node.
         return (
             range.isPointInRange(firstLeafNode, 0) &&
             range.isPointInRange(lastLeafNode, nodeSize(lastLeafNode))

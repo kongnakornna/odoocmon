@@ -25,6 +25,59 @@ test("should apply color to completely selected multiple list items", async () =
     });
 });
 
+test("should color when fully selecting a list item with trailing empty line (1)", async () => {
+    await testEditor({
+        contentBefore: "<ul><li>[abc</li><li>]<br></li></ul>",
+        stepFunction: setColor("rgb(255, 0, 0)", "color"),
+        contentAfter:
+            '<ul><li style="color: rgb(255, 0, 0);">[abc</li><li style="color: rgb(255, 0, 0);">]<br></li></ul>',
+    });
+});
+
+test("should color when fully selecting a list item with trailing empty line (2)", async () => {
+    await testEditor({
+        contentBefore: "<ul><li>[abc</li><li><br>]<br></li></ul>",
+        stepFunction: setColor("rgb(255, 0, 0)", "color"),
+        contentAfter:
+            '<ul><li style="color: rgb(255, 0, 0);">[abc</li><li style="color: rgb(255, 0, 0);"><br>]<br></li></ul>',
+    });
+});
+
+test("should color when fully selecting a list item with trailing empty line (3)", async () => {
+    await testEditor({
+        contentBefore: "<ul><li>[abc</li><li>abcd<br>]<br></li></ul>",
+        stepFunction: setColor("rgb(255, 0, 0)", "color"),
+        contentAfter:
+            '<ul><li style="color: rgb(255, 0, 0);">[abc</li><li style="color: rgb(255, 0, 0);">abcd<br>]<br></li></ul>',
+    });
+});
+
+test("should color when fully selecting a list item with trailing empty line (4)", async () => {
+    await testEditor({
+        contentBefore: unformat(`
+            <ol>
+                <li>
+                    <p>[abc</p>
+                    <ol>
+                        <li>]<br></li>
+                    </ol>
+                </li>
+            </ol>
+        `),
+        stepFunction: setColor("rgb(255, 0, 0)", "color"),
+        contentAfterEdit: unformat(`
+            <ol>
+                <li style="color: rgb(255, 0, 0);">
+                    <p>[abc</p>
+                    <ol class="o_default_color">
+                        <li style="color: rgb(255, 0, 0);">]<br></li>
+                    </ol>
+                </li>
+            </ol>
+        `),
+    });
+});
+
 test("should apply color to completely selected and partially selected list items", async () => {
     await testEditor({
         contentBefore: "<ol><li>[abc</li><li>def</li><li>gh]i</li></ol>",
