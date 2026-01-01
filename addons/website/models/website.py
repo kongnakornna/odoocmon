@@ -2431,9 +2431,9 @@ class Website(models.CachedModel):
             name=company_name,
             url=base_url,
         )
-
         if with_id:
             org.set(id=f"{base_url}/#organization")
+
         social_handle_urls = {
             'social_facebook': self.social_facebook,
             'social_linkedin': self.social_linkedin,

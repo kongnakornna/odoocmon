@@ -216,8 +216,13 @@ SCHEMA_REGISTRY: dict[str, SchemaDefinition] = {
         type="Blog",
         required={"name", "url"},
         optional={"description", "image", "publisher", "blogPost"},
-        allow_multiple=frozenset({"blogPost"}),
-        nested={"publisher": "Organization", "blogPost": "BlogPosting"},
+        allow_multiple=frozenset({"blogPost", "hasPart"}),
+        nested={
+            "publisher": "Organization",
+            "image": "ImageObject",
+            "blogPost": "BlogPosting",
+            "hasPart": "BlogPosting",
+        },
     ),
 
     "BlogPosting": SchemaDefinition(
@@ -238,6 +243,7 @@ SCHEMA_REGISTRY: dict[str, SchemaDefinition] = {
         },
         nested={
             "author": "Person",
+            "image": "ImageObject",
             "publisher": "Organization",
             "isPartOf": "Blog",
         },
@@ -426,14 +432,14 @@ class SchemaBuilder:
 
     def add_nested(self, key: str, builder: "SchemaBuilder") -> "SchemaBuilder":
         """
-        Add a nested schema node.
+        Add a nested schema node or list of nodes.
 
         Validates that the property allows nesting and that the nested schema
         type matches the expected type(s).
 
         Args:
             key: The property key for the nested schema
-            builder: The schema builder for the nested schema
+            builder: The schema builder(s) for the nested schema (single or list)
 
         Returns:
             Self for method chaining
@@ -446,10 +452,15 @@ class SchemaBuilder:
             >>> offer = SchemaBuilder("Offer")
             >>> offer.set(price=99.99, price_currency="USD")
             >>> product.add_nested("offers", offer)
+
+            >>> # Multiple nested items
+            >>> page = SchemaBuilder("CollectionPage")
+            >>> page.add_nested("hasPart", [article1, article2, article3])
         """
         key = self._normalize_key(key)
         expected = self.definition.nested.get(key)
 
+        # Check if nesting is allowed ONCE before processing
         if expected is None:
             available = list(self.definition.nested.keys())
             raise ValueError(
@@ -457,25 +468,37 @@ class SchemaBuilder:
                 + (f". Nestable properties: {', '.join(available)}" if available else ""),
             )
 
-        # Validate nested type
-        if isinstance(expected, list):
-            if builder.definition.type not in expected:
-                raise ValueError(
-                    f"Property '{key}' on '{self.definition.type}' expects one of {expected}, "
-                    f"but got '{builder.definition.type}'",
-                )
-        else:
-            if builder.definition.type != expected:
-                raise ValueError(
-                    f"Property '{key}' on '{self.definition.type}' expects '{expected}', "
-                    f"but got '{builder.definition.type}'",
-                )
+        # Convert to list for uniform processing
+        builders = builder if isinstance(builder, (list, tuple)) else [builder]
 
-        # Add to values (handle multiple)
+        # Validate each builder's type
+        for b in builders:
+            if isinstance(expected, list):
+                if b.definition.type not in expected:
+                    raise ValueError(
+                        f"Property '{key}' on '{self.definition.type}' expects one of {expected}, "
+                        f"but got '{b.definition.type}'",
+                    )
+            else:
+                if b.definition.type != expected:
+                    raise ValueError(
+                        f"Property '{key}' on '{self.definition.type}' expects '{expected}', "
+                        f"but got '{b.definition.type}'",
+                    )
+
+        # Add to values (handle multiple vs single)
         if key in self.definition.allow_multiple:
-            self.values.setdefault(key, []).append(builder)
+            # For properties that allow multiple values, extend the list
+            if key not in self.values:
+                self.values[key] = []
+            self.values[key].extend(builders)
         else:
-            self.values[key] = builder
+            # For single-value properties, only accept one builder
+            if len(builders) > 1:
+                raise ValueError(
+                    f"Property '{key}' on '{self.definition.type}' does not allow multiple values",
+                )
+            self.values[key] = builders[0]
 
         return self
 
@@ -676,7 +699,9 @@ class SchemaRenderer:
             return SchemaRenderer.render(value, include_context=False)
         if isinstance(value, (list, tuple)):
             normalized = [SchemaRenderer._normalize(v) for v in value if v not in (None, False)]
-            return normalized or None
+            if not normalized:
+                return None
+            return normalized if len(normalized) > 1 else normalized[0]
         return value
 
 

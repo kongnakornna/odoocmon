@@ -199,22 +199,18 @@ class WebsiteBlog(http.Controller):
 
         if blog:
             blog_sd = blog._to_structured_data(website=website)
-
             blog_sd.values["@id"] = f"{base_url}/blog/{blog.id}#primary_blog"
-
-            blog_sd.set(
-                publisher=SchemaBuilder.create_id_reference("Organization", org_id),
-                blog_post=posts_sd,
-            )
-
+            organization = SchemaBuilder.create_id_reference("Organization", org_id)
+            blog_sd.add_nested("publisher", organization)
+            blog_sd.add_nested("hasPart", posts_sd)
             result.append(blog_sd)
             result.append(self._get_blog_breadcrumb_structured_data(website, blog=blog))
         else:
             collection = SchemaBuilder("CollectionPage").set(
                 name=_("Blog"),
                 url=f"{base_url}{request.httprequest.path}",
-                has_part=posts_sd,
             )
+            collection.add_nested("hasPart", posts_sd)
             result.append(collection)
             result.append(self._get_blog_breadcrumb_structured_data(website))
 

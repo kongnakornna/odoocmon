@@ -144,12 +144,15 @@ class BlogBlog(models.Model):
         if not description and self.content:
             description = text_from_html(self.content, True)
 
-        return SchemaBuilder("Blog").set(
+        blog_sd = SchemaBuilder("Blog").set(
             name=self.name,
             url=f"{base_url}/blog/{slug}",
             description=description,
-            image=self._get_background_url(website),
         )
+        image = SchemaBuilder("ImageObject").set(url=self._get_background_url(website))
+        if image:
+            blog_sd.add_nested("image", image)
+        return blog_sd
 
 
 class BlogTagCategory(models.Model):
@@ -236,7 +239,6 @@ class BlogPost(models.Model):
                 date_published=SchemaBuilder.datetime(post.publish_on or post.create_date),
                 description=description,
                 article_body=article_body,
-                image=post._get_background_url(website),
                 date_modified=SchemaBuilder.datetime(post.write_date),
                 keywords=", ".join(post.tag_ids.mapped("name")) if post.tag_ids else None,
                 article_section=post.blog_id.name if post.blog_id else None,
@@ -249,10 +251,13 @@ class BlogPost(models.Model):
                 word_count=word_count,
             )
 
+            image_url = post._get_background_url(website)
+            if image_url:
+                image = SchemaBuilder("ImageObject").set(url=image_url)
+                blog_post.add_nested("image", image)
+
             if post.author_id:
-                author = SchemaBuilder("Person").set(
-                    name=post.author_id.display_name or post.author_name
-                )
+                author = SchemaBuilder("Person").set(name=post.author_id.display_name or post.author_name)
                 blog_post.add_nested("author", author)
 
             if company:
@@ -264,9 +269,11 @@ class BlogPost(models.Model):
                     name=post.blog_id.name,
                     url=f"{base_url}/blog/{slug}",
                     description=post.blog_id.subtitle,
-                    image=post.blog_id._get_background_url(website),
                 )
-                blog_post.add_nested("isPartOf", blog)
+                image_url = post.blog_id._get_background_url(website)
+                if image_url:
+                    blog.set(image=SchemaBuilder("ImageObject").set(url=image_url))
+                blog_post.set(isPartOf=blog)
 
             schemas.append(blog_post)
 
