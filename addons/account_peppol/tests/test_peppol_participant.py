@@ -228,7 +228,8 @@ class TestPeppolParticipant(TransactionCase):
             wizard.button_register_peppol_participant()
         self.assertEqual(company.account_peppol_proxy_state, 'sender')
         settings = self.env['res.config.settings'].create({})
-        settings.button_peppol_register_sender_as_receiver()
+        settings.peppol_participation_role = 'sending_and_receiving'
+        settings.set_values()
         self.assertIn(company.account_peppol_proxy_state, ('smp_registration', 'receiver'))
         self.env['account_edi_proxy_client.user']._cron_peppol_get_participant_status()
         self.assertEqual(company.account_peppol_proxy_state, 'receiver')
@@ -257,18 +258,18 @@ class TestPeppolParticipant(TransactionCase):
     def test_config_unregister_participant(self):
         wizard = self.env['peppol.registration'].create({**self._get_participant_vals(), 'peppol_eas': '0208', 'peppol_endpoint': '0239843188'})
         wizard.button_register_peppol_participant()
-        config_wizard = self.env['peppol.config.wizard'].new({})
-        config_wizard.button_peppol_unregister()
+        settings = self.env['res.config.settings'].create({})
+        settings.button_peppol_unregister()
         self.assertEqual(self.env.company.account_peppol_proxy_state, 'not_registered')
 
     def test_config_update_email(self):
         wizard = self.env['peppol.registration'].create({**self._get_participant_vals(), 'peppol_eas': '0208', 'peppol_endpoint': '0239843188'})
         wizard.button_register_peppol_participant()
         self.assertEqual(self.env.company.account_peppol_contact_email, self._get_participant_vals()['contact_email'])
-        config_wizard = self.env['peppol.config.wizard'].new({})
-        config_wizard.account_peppol_contact_email = 'another@email.be'
+        settings = self.env['res.config.settings'].create({})
+        settings.account_peppol_contact_email = 'another@email.be'
         with patch('odoo.addons.account_peppol.models.account_edi_proxy_user.Account_Edi_Proxy_ClientUser._call_peppol_proxy') as mocked_patch:
-            config_wizard.button_sync_form_with_peppol_proxy()
+            settings.set_values()
             args = {'endpoint': '/api/peppol/1/update_user', 'params': {'update_data': {'peppol_contact_email': 'another@email.be'}}}
             mocked_patch.assert_called_once_with(**args)
 

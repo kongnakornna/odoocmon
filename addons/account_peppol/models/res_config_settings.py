@@ -4,9 +4,17 @@ from odoo import _, api, fields, models
 class ResConfigSettings(models.TransientModel):
     _inherit = 'res.config.settings'
 
+    def _default_peppol_participation_role(self):
+        if self.env.company.account_peppol_proxy_state == 'sender':
+            return 'sending_only'
+        elif self.env.company.account_peppol_proxy_state in ('smp_registration', 'receiver'):
+            return 'sending_and_receiving'
+        else:
+            return False
+
     account_peppol_edi_user = fields.Many2one(related='company_id.account_peppol_edi_user')
     account_peppol_edi_mode = fields.Selection(related='account_peppol_edi_user.edi_mode')
-    account_peppol_contact_email = fields.Char(related='company_id.account_peppol_contact_email', readonly=False)
+    account_peppol_contact_email = fields.Char(default=lambda self: self.env.company.account_peppol_contact_email)
     account_peppol_eas = fields.Selection(related='company_id.peppol_eas', readonly=False)
     account_peppol_edi_identification = fields.Char(related='account_peppol_edi_user.edi_identification')
     account_peppol_endpoint = fields.Char(related='company_id.peppol_endpoint', readonly=False)
@@ -18,6 +26,13 @@ class ResConfigSettings(models.TransientModel):
     peppol_use_parent_company = fields.Boolean(compute='_compute_peppol_use_parent_company')
     peppol_parent_company_name = fields.Char(related='company_id.peppol_parent_company_id.name', string="Peppol Parent Company Name")
     account_is_token_out_of_sync = fields.Boolean(related='account_peppol_edi_user.is_token_out_of_sync', readonly=False)
+    peppol_participation_role = fields.Selection(
+        selection=[
+            ('sending_and_receiving', 'Sending & Receiving'),
+            ('sending_only', 'Sending Only')
+        ],
+        default=lambda self: self._default_peppol_participation_role(),
+    )
 
     # -------------------------------------------------------------------------
     # COMPUTE METHODS
@@ -37,15 +52,6 @@ class ResConfigSettings(models.TransientModel):
         registration_action = registration_wizard._action_open_peppol_form(reopen=False)
         return registration_action
 
-    def button_open_peppol_config_wizard(self):
-        return {
-            'type': 'ir.actions.act_window',
-            'name': 'Advanced Peppol Configuration',
-            'res_model': 'peppol.config.wizard',
-            'view_mode': 'form',
-            'target': 'new',
-        }
-
     def button_peppol_disconnect_branch_from_parent(self):
         self.ensure_one()
         previous_parent_company_name = self.company_id.peppol_parent_company_id.name
@@ -61,11 +67,6 @@ class ResConfigSettings(models.TransientModel):
             }
         }
 
-    def button_peppol_register_sender_as_receiver(self):
-        """Register the existing user as a receiver."""
-        self.ensure_one()
-        return self.env['peppol.config.wizard'].new().button_peppol_register_sender_as_receiver()
-
     def button_reconnect_this_database(self):
         """Re-establish an out-of-sync connection"""
         self.ensure_one()
@@ -78,3 +79,36 @@ class ResConfigSettings(models.TransientModel):
         """
         self.ensure_one()
         self.account_peppol_edi_user._peppol_out_of_sync_disconnect_this_database()
+
+    def button_peppol_unregister(self):
+        """Unregister the user from Peppol network."""
+        self.ensure_one()
+
+        if self.account_peppol_edi_user:
+            self.account_peppol_edi_user._peppol_deregister_participant()
+        return True
+
+    def set_values(self):
+        super().set_values()
+
+        if self.account_peppol_edi_user:
+            if self.peppol_participation_role == 'sending_only' and self.account_peppol_proxy_state != 'sender':
+                # Reset the participant back to sender and unregister it from the SMP
+                self.account_peppol_edi_user._peppol_deregister_participant_to_sender()
+            elif self.peppol_participation_role == 'sending_and_receiving' and self.account_peppol_proxy_state not in ('smp_registration', 'receiver'):
+                # Set the participant to sender as well as register it on the SMP
+                self.account_peppol_edi_user._peppol_register_sender_as_receiver()
+                self.account_peppol_edi_user._peppol_get_participant_status()
+
+        if self.account_peppol_contact_email != self.company_id.account_peppol_contact_email:
+            # Update the peppol contact email on IAP.
+            self.company_id.account_peppol_contact_email = self.account_peppol_contact_email
+            params = {
+                'update_data': {
+                    'peppol_contact_email': self.account_peppol_contact_email,
+                }
+            }
+            self.account_peppol_edi_user._call_peppol_proxy(
+                endpoint='/api/peppol/1/update_user',
+                params=params,
+            )
