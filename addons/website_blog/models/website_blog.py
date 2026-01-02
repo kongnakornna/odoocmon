@@ -270,10 +270,10 @@ class BlogPost(models.Model):
                     url=f"{base_url}/blog/{slug}",
                     description=post.blog_id.subtitle,
                 )
-                image_url = post.blog_id._get_background_url(website)
-                if image_url:
-                    blog.set(image=SchemaBuilder("ImageObject").set(url=image_url))
-                blog_post.set(isPartOf=blog)
+                image = SchemaBuilder("ImageObject").set(url=post.blog_id._get_background_url(website))
+                if image:
+                    blog.add_nested("image", image)
+                blog_post.add_nested("isPartOf", blog)
 
             schemas.append(blog_post)
 

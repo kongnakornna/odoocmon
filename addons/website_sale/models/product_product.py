@@ -178,14 +178,18 @@ class ProductProduct(models.Model):
         offer = SchemaBuilder("Offer").set(
             price=price,
             price_currency=website.currency_id.name,
-            seller=SchemaBuilder.create_id_reference("Organization", f"{base_url}/#organization"),
         )
+        seller = SchemaBuilder.create_id_reference("Organization", f"{base_url}/#organization")
+
+        if seller:
+            offer.add_nested("seller", seller)
+
         product = SchemaBuilder("Product").set(
             name=self.with_context(display_default_code=False).display_name,
             url=f"{base_url}{self.website_url}",
             image=f"{base_url}{website.image_url(self, 'image_1920')}",
-            offers=offer,
         )
+        product.add_nested("offers", offer)
 
         if self.website_meta_description or self.description_sale:
             product.set(description=self.website_meta_description or self.description_sale)

@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 from dataclasses import dataclass, field
 from datetime import timezone
 
@@ -309,7 +311,7 @@ SCHEMA_REGISTRY: dict[str, SchemaDefinition] = {
 }
 
 
-def register_schema(definition: "SchemaDefinition") -> None:
+def register_schema(definition: SchemaDefinition) -> None:
     """
     Register a custom schema definition in the global registry.
 
@@ -366,20 +368,6 @@ class SchemaBuilder:
         """
         Normalize a property key to JSON-LD format.
         Converts snake_case to camelCase and handles special cases.
-
-        Args:
-            key: The property key (e.g., 'price_currency', 'id')
-
-        Returns:
-            Normalized key (e.g., 'priceCurrency', '@id')
-
-        Example:
-            >>> SchemaBuilder._normalize_key('price_currency')
-            'priceCurrency'
-            >>> SchemaBuilder._normalize_key('id')
-            '@id'
-            >>> SchemaBuilder._normalize_key('query-input')
-            'query-input'
         """
         if key == 'id':
             return '@id'
@@ -394,7 +382,15 @@ class SchemaBuilder:
             )
         return parts[0] + "".join(p.capitalize() for p in parts[1:])
 
-    def set(self, **kwargs) -> "SchemaBuilder":
+    @staticmethod
+    def _contains_schema_builder(value):
+        if isinstance(value, SchemaBuilder):
+            return True
+        if isinstance(value, (list, tuple)):
+            return any(isinstance(item, SchemaBuilder) for item in value)
+        return False
+
+    def set(self, **kwargs) -> SchemaBuilder:
         """
         Set properties on the schema with validation.
 
@@ -409,7 +405,9 @@ class SchemaBuilder:
             Self for method chaining
 
         Raises:
+            ValueError: If property requires nesting (use add_nested)
             ValueError: If property is not allowed or constraints are violated
+            ValueError: If multiple values are provided for single-value properties
 
         Example:
             >>> product = SchemaBuilder("Product")
@@ -421,7 +419,12 @@ class SchemaBuilder:
         """
         for raw_key, value in kwargs.items():
             key = self._normalize_key(raw_key)
-            if key not in self.definition.required and key not in self.definition.optional and key not in {"@id"}:
+            if key in self.definition.nested or self._contains_schema_builder(value):
+                raise ValueError(
+                    f"Property '{key}' on schema '{self.definition.type}' requires a nested schema. "
+                    "Use add_nested() instead.",
+                )
+            if key not in self.definition.required and key not in self.definition.optional and key != "@id":
                 raise ValueError(
                     f"Property '{key}' is not allowed on schema '{self.definition.type}'",
                 )
@@ -430,7 +433,7 @@ class SchemaBuilder:
             self.values[key] = value
         return self
 
-    def add_nested(self, key: str, builder: "SchemaBuilder") -> "SchemaBuilder":
+    def add_nested(self, key: str, builder: SchemaBuilder | list[SchemaBuilder]) -> SchemaBuilder:
         """
         Add a nested schema node or list of nodes.
 
@@ -500,6 +503,31 @@ class SchemaBuilder:
                 )
             self.values[key] = builders[0]
 
+        return self
+
+    def add_nested_batch(self, items: list[tuple[str, SchemaBuilder]]) -> SchemaBuilder:
+        """
+        Add multiple nested schemas with different keys in one call.
+
+        Args:
+            items: List of (key, builder) tuples
+
+        Returns:
+            Self for method chaining
+
+        Example:
+            >>> posts_sd = SchemaBuilder("BlogPosting")
+            >>> author = SchemaBuilder("Person").set(name="John Doe")
+            >>> organization = SchemaBuilder("Organization").set(name="Example Corp")
+            >>> blog_sd = SchemaBuilder("Blog")
+            >>> blog_sd.add_nested_batch([
+            ...     ("publisher", organization),
+            ...     ("hasPart", posts_sd),
+            ...     ("author", author)
+            ... ])
+        """
+        for key, builder in items:
+            self.add_nested(key, builder)
         return self
 
     def validate(self):

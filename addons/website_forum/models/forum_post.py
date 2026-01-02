@@ -807,17 +807,17 @@ class ForumPost(models.Model):
         main_entity = self._to_question_structured_data()
 
         if correct_posts:
-            main_entity.set(accepted_answer=correct_posts[0]._to_answer_structured_data())
+            main_entity.add_nested("acceptedAnswer", correct_posts[0]._to_answer_structured_data())
 
         if suggested_posts:
-            main_entity.set(
-                suggested_answer=[
+            main_entity.add_nested(
+                "suggestedAnswer", [
                     post._to_answer_structured_data()
                     for post in suggested_posts
                 ],
             )
 
-        return SchemaBuilder("QAPage").set(main_entity=main_entity)
+        return SchemaBuilder("QAPage").add_nested("mainEntity", main_entity)
 
     def _to_question_structured_data(self):
         self.ensure_one()
@@ -827,15 +827,16 @@ class ForumPost(models.Model):
         if self.create_uid.sudo().website_published:
             author.set(url=f"{base_url}/profile/user/{self.create_uid.sudo().id}")
 
-        return SchemaBuilder("Question").set(
+        question = SchemaBuilder("Question").set(
             name=self.name,
             text=self.plain_content or self.name,
             answer_count=self.child_count,
             upvote_count=self.vote_count,
             date_published=SchemaBuilder.datetime(self.create_date),
             url=f"{base_url}{self.website_url}",
-            author=author,
         )
+        question.add_nested("author", author)
+        return question
 
     def _to_answer_structured_data(self):
         self.ensure_one()
@@ -845,13 +846,14 @@ class ForumPost(models.Model):
         if self.create_uid.sudo().website_published:
             author.set(url=f"{base_url}/profile/user/{self.create_uid.sudo().id}")
 
-        return SchemaBuilder("Answer").set(
+        answer = SchemaBuilder("Answer").set(
             text=self.plain_content,
             upvote_count=self.vote_count,
             date_published=SchemaBuilder.datetime(self.create_date),
             url=f"{base_url}{self.website_url}",
-            author=author,
         )
+        answer.add_nested("author", author)
+        return answer
 
     def go_to_website(self):
         self.ensure_one()

@@ -1027,10 +1027,12 @@ class ProductTemplate(models.Model):
             name=self.name,
             url=f"{base_url}{self.website_url}",
             image=f"{base_url}{website.image_url(self, 'image_1920')}",
-            brand=SchemaBuilder.create_id_reference("Organization", brand),
             description=self.description_sale,
             product_group_id=product_group_id,
         )
+        brand_obj = SchemaBuilder.create_id_reference("Organization", brand)
+        if brand_obj:
+            group.add_nested("brand", brand_obj)
 
         for variant in self.product_variant_ids:
             group.add_nested(
