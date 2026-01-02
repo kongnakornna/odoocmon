@@ -89,12 +89,12 @@ class MicrosoftSync(models.AbstractModel):
                 if record.need_sync_m and record.ms_organizer_event_id:
                     if not vals.get('active', True):
                         # We need to delete the event. Cancel is not sufficient. Errors may occur.
-                        record._microsoft_delete(record._get_organizer(), record.ms_organizer_event_id, timeout=3)
+                        record._microsoft_delete(record._get_organizer(), record.ms_organizer_event_id, timeout=self._get_microsoft_graph_timeout())
                     elif fields_to_sync:
                         values = record._microsoft_values(fields_to_sync)
                         if not values:
                             continue
-                        record._microsoft_patch(record._get_organizer(), record.ms_organizer_event_id, values, timeout=3)
+                        record._microsoft_patch(record._get_organizer(), record.ms_organizer_event_id, values, timeout=self._get_microsoft_graph_timeout())
 
         return result
 
@@ -108,7 +108,7 @@ class MicrosoftSync(models.AbstractModel):
         if self.env.user._get_microsoft_sync_status() != "sync_paused":
             for record in records:
                 if record.need_sync_m and record.active:
-                    record._microsoft_insert(record._microsoft_values(self._get_microsoft_synced_fields()), timeout=3)
+                    record._microsoft_insert(record._microsoft_values(self._get_microsoft_synced_fields()), timeout=self._get_microsoft_graph_timeout())
         return records
 
     @api.depends('microsoft_id')
@@ -515,6 +515,21 @@ class MicrosoftSync(models.AbstractModel):
         :return: dict of Odoo formatted values
         """
         raise NotImplementedError()
+
+    @api.model
+    def _get_microsoft_graph_timeout(self):
+        """Return Microsoft Graph request timeout (seconds).
+
+        Keep current behavior by default (3s), but allow admins to increase it
+        through a system parameter.
+        """
+        icp = self.env['ir.config_parameter'].sudo()
+        value = icp.get_param('microsoft_calendar.graph_timeout', '3')
+        try:
+            timeout = int(value)
+        except (TypeError, ValueError):
+            timeout = 3
+        return max(1, timeout)
 
     def _microsoft_values(self, fields_to_sync):
         """
