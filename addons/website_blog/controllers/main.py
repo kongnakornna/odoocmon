@@ -201,7 +201,7 @@ class WebsiteBlog(http.Controller):
             blog_sd = blog._to_structured_data(website=website)
             blog_sd.values["@id"] = f"{base_url}/blog/{blog.id}#primary_blog"
             organization = SchemaBuilder.create_id_reference("Organization", org_id)
-            blog_sd.add_nested_batch([("publisher", organization), ("hasPart", posts_sd)])
+            blog_sd.add_nested(publisher=organization, has_part=posts_sd)
             result.append(blog_sd)
             result.append(self._get_blog_breadcrumb_structured_data(website, blog=blog))
         else:
@@ -209,7 +209,7 @@ class WebsiteBlog(http.Controller):
                 name=_("Blog"),
                 url=f"{base_url}{request.httprequest.path}",
             )
-            collection.add_nested("hasPart", posts_sd)
+            collection.add_nested(has_part=posts_sd)
             result.append(collection)
             result.append(self._get_blog_breadcrumb_structured_data(website))
 

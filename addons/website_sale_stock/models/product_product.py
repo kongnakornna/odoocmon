@@ -102,8 +102,7 @@ class ProductProduct(models.Model):
                 if not self._is_sold_out()
                 else "https://schema.org/OutOfStock"
             )
-
-            offers = structured_data.values.get("offers")
+            offers = structured_data.values.get("offers")[0]
             if offers:
                 offers.set(availability=availability)
 

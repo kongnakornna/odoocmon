@@ -182,14 +182,14 @@ class ProductProduct(models.Model):
         seller = SchemaBuilder.create_id_reference("Organization", f"{base_url}/#organization")
 
         if seller:
-            offer.add_nested("seller", seller)
+            offer.add_nested(seller=seller)
 
         product = SchemaBuilder("Product").set(
             name=self.with_context(display_default_code=False).display_name,
             url=f"{base_url}{self.website_url}",
             image=f"{base_url}{website.image_url(self, 'image_1920')}",
         )
-        product.add_nested("offers", offer)
+        product.add_nested(offers=offer)
 
         if self.website_meta_description or self.description_sale:
             product.set(description=self.website_meta_description or self.description_sale)
@@ -199,7 +199,7 @@ class ProductProduct(models.Model):
                 rating_value=self.sudo().rating_avg,
                 review_count=self.rating_count,
             )
-            product.add_nested("aggregateRating", rating)
+            product.add_nested(aggregate_rating=rating)
 
         return product
 

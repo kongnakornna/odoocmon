@@ -277,6 +277,7 @@ SCHEMA_REGISTRY: dict[str, SchemaDefinition] = {
             "jobLocation": "Place",
             "baseSalary": "MonetaryAmount",
             "identifier": "PropertyValue",
+            "applicantLocationRequirements": "Country",
         },
     ),
 
@@ -433,101 +434,70 @@ class SchemaBuilder:
             self.values[key] = value
         return self
 
-    def add_nested(self, key: str, builder: SchemaBuilder | list[SchemaBuilder]) -> SchemaBuilder:
+    def add_nested(self, **kwargs) -> SchemaBuilder:
         """
-        Add a nested schema node or list of nodes.
-
-        Validates that the property allows nesting and that the nested schema
-        type matches the expected type(s).
+        Add nested schema node(s).
 
         Args:
-            key: The property key for the nested schema
-            builder: The schema builder(s) for the nested schema (single or list)
+            **kwargs: Property name to SchemaBuilder mapping
 
         Returns:
             Self for method chaining
-
-        Raises:
-            ValueError: If nesting is not allowed or type mismatch
 
         Example:
             >>> product = SchemaBuilder("Product")
-            >>> offer = SchemaBuilder("Offer")
-            >>> offer.set(price=99.99, price_currency="USD")
-            >>> product.add_nested("offers", offer)
+            >>> product.add_nested(
+            ...     offers=offer,
+            ...     brand=brand,
+            ...     aggregateRating=rating
+            ... )
 
-            >>> # Multiple nested items
-            >>> page = SchemaBuilder("CollectionPage")
-            >>> page.add_nested("hasPart", [article1, article2, article3])
+            >>> # Or with list for multiple items
+            >>> blog.add_nested(
+            ...     hasPart=[post1, post2, post3]
+            ... )
         """
-        key = self._normalize_key(key)
-        expected = self.definition.nested.get(key)
+        for raw_key, builder in kwargs.items():
+            if not builder:
+                continue
 
-        # Check if nesting is allowed ONCE before processing
-        if expected is None:
-            available = list(self.definition.nested.keys())
-            raise ValueError(
-                f"Property '{key}' on '{self.definition.type}' does not allow nested schemas"
-                + (f". Nestable properties: {', '.join(available)}" if available else ""),
-            )
+            key = self._normalize_key(raw_key)
+            expected = self.definition.nested.get(key)
 
-        # Convert to list for uniform processing
-        builders = builder if isinstance(builder, (list, tuple)) else [builder]
-
-        # Validate each builder's type
-        for b in builders:
-            if isinstance(expected, list):
-                if b.definition.type not in expected:
-                    raise ValueError(
-                        f"Property '{key}' on '{self.definition.type}' expects one of {expected}, "
-                        f"but got '{b.definition.type}'",
-                    )
-            else:
-                if b.definition.type != expected:
-                    raise ValueError(
-                        f"Property '{key}' on '{self.definition.type}' expects '{expected}', "
-                        f"but got '{b.definition.type}'",
-                    )
-
-        # Add to values (handle multiple vs single)
-        if key in self.definition.allow_multiple:
-            # For properties that allow multiple values, extend the list
-            if key not in self.values:
-                self.values[key] = []
-            self.values[key].extend(builders)
-        else:
-            # For single-value properties, only accept one builder
-            if len(builders) > 1:
+            if expected is None:
+                available = list(self.definition.nested.keys())
                 raise ValueError(
-                    f"Property '{key}' on '{self.definition.type}' does not allow multiple values",
+                    f"Property '{key}' on '{self.definition.type}' does not allow nested schemas"
+                    + (f". Nestable properties: {', '.join(available)}" if available else ""),
                 )
-            self.values[key] = builders[0]
 
-        return self
+            builders = builder if isinstance(builder, (list, tuple)) else [builder]
+            # Validate each builder's type
+            for b in builders:
+                if isinstance(expected, list):
+                    if b.definition.type not in expected:
+                        raise ValueError(
+                            f"Property '{key}' on '{self.definition.type}' expects one of {expected}, "
+                            f"but got '{b.definition.type}'",
+                        )
+                else:
+                    if b.definition.type != expected:
+                        raise ValueError(
+                            f"Property '{key}' on '{self.definition.type}' expects '{expected}', "
+                            f"but got '{b.definition.type}'",
+                        )
 
-    def add_nested_batch(self, items: list[tuple[str, SchemaBuilder]]) -> SchemaBuilder:
-        """
-        Add multiple nested schemas with different keys in one call.
-
-        Args:
-            items: List of (key, builder) tuples
-
-        Returns:
-            Self for method chaining
-
-        Example:
-            >>> posts_sd = SchemaBuilder("BlogPosting")
-            >>> author = SchemaBuilder("Person").set(name="John Doe")
-            >>> organization = SchemaBuilder("Organization").set(name="Example Corp")
-            >>> blog_sd = SchemaBuilder("Blog")
-            >>> blog_sd.add_nested_batch([
-            ...     ("publisher", organization),
-            ...     ("hasPart", posts_sd),
-            ...     ("author", author)
-            ... ])
-        """
-        for key, builder in items:
-            self.add_nested(key, builder)
+            # Add to values (handle multiple vs single)
+            if key in self.definition.allow_multiple:
+                if key not in self.values:
+                    self.values[key] = []
+                self.values[key].extend(builders)
+            else:
+                if len(builders) > 1:
+                    raise ValueError(
+                        f"Property '{key}' on '{self.definition.type}' does not allow multiple values",
+                    )
+                self.values[key] = builder
         return self
 
     def validate(self):
@@ -729,6 +699,7 @@ class SchemaRenderer:
             normalized = [SchemaRenderer._normalize(v) for v in value if v not in (None, False)]
             if not normalized:
                 return None
+            # If array contains single value then it is okay to not be an array
             return normalized if len(normalized) > 1 else normalized[0]
         return value
 
@@ -758,6 +729,6 @@ def create_breadcrumbs(items: list[tuple[str, str] | None]) -> SchemaBuilder:
     for position, (name, url) in enumerate(valid_items, start=1):
         item = SchemaBuilder("ListItem")
         item.set(position=position, name=name, item=url)
-        breadcrumbs.add_nested("itemListElement", item)
+        breadcrumbs.add_nested(item_list_element=item)
 
     return breadcrumbs

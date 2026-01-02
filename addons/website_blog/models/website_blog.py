@@ -151,7 +151,7 @@ class BlogBlog(models.Model):
         )
         image = SchemaBuilder("ImageObject").set(url=self._get_background_url(website))
         if image:
-            blog_sd.add_nested("image", image)
+            blog_sd.add_nested(image=image)
         return blog_sd
 
 
@@ -254,14 +254,13 @@ class BlogPost(models.Model):
             image_url = post._get_background_url(website)
             if image_url:
                 image = SchemaBuilder("ImageObject").set(url=image_url)
-                blog_post.add_nested("image", image)
+                blog_post.add_nested(image=image)
 
             if post.author_id:
                 author = SchemaBuilder("Person").set(name=post.author_id.display_name or post.author_name)
-                blog_post.add_nested("author", author)
-
+                blog_post.add_nested(author=author)
             if company:
-                blog_post.add_nested("publisher", self.env["website"].organization_structured_data(company))
+                blog_post.add_nested(publisher=self.env["website"].organization_structured_data(company))
 
             if post.blog_id:
                 slug = self.env["ir.http"]._slug(post.blog_id)
@@ -272,8 +271,8 @@ class BlogPost(models.Model):
                 )
                 image = SchemaBuilder("ImageObject").set(url=post.blog_id._get_background_url(website))
                 if image:
-                    blog.add_nested("image", image)
-                blog_post.add_nested("isPartOf", blog)
+                    blog.add_nested(image=image)
+                blog_post.add_nested(is_part_of=blog)
 
             schemas.append(blog_post)
 

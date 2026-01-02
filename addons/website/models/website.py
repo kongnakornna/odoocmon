@@ -2449,15 +2449,14 @@ class Website(models.CachedModel):
 
         logo_url = f"{base_url}/logo.png?company={company.id}"
         logo = SchemaBuilder("ImageObject").set(url=logo_url)
-        org.add_nested("logo", logo)
+        org.add_nested(logo=logo)
 
         contact_point = self.contact_structured_data(company)
         if contact_point:
-            org.add_nested("contactPoint", contact_point)
-
+            org.add_nested(contact_point=contact_point)
         address = self.postal_address_structured_data(company)
         if address:
-            org.add_nested("address", address)
+            org.add_nested(address=address)
 
         return org
 

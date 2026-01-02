@@ -184,7 +184,7 @@ spirit. To be successful, you will have solid solving problem skills.''')
                 value=f"{department_company.id}-{self.id}",
             )
             hiring_organization = self.website_id.organization_structured_data(department_company)
-            job_location = SchemaBuilder("Place").set(
+            job_location = SchemaBuilder("Place").add_nested(
                 address=SchemaBuilder("PostalAddress").set(
                     street_address=" ".join(filter(None, [self.address_id.street, self.address_id.street2])),
                     address_locality=self.address_id.city or '',
@@ -198,11 +198,12 @@ spirit. To be successful, you will have solid solving problem skills.''')
             title=self.name,
             url=self.full_url,
             description=self.website_description,
-            identifier=identifier,
             date_posted=SchemaBuilder.datetime(self.create_date),
             valid_through=valid_through,
             direct_apply=True,
             employment_type=employement_type,
+        ).add_nested(
+            identifier=identifier,
             hiring_organization=hiring_organization,
             applicant_location_requirements=SchemaBuilder("Country").set(
                 name=self.address_id.country_id.code,

@@ -1032,13 +1032,10 @@ class ProductTemplate(models.Model):
         )
         brand_obj = SchemaBuilder.create_id_reference("Organization", brand)
         if brand_obj:
-            group.add_nested("brand", brand_obj)
+            group.add_nested(brand=brand_obj)
 
         for variant in self.product_variant_ids:
-            group.add_nested(
-                "hasVariant",
-                variant._to_structured_data(website),
-            )
+            group.add_nested(has_variant=variant._to_structured_data(website))
 
         if self.description_ecommerce:
             group.set(description=text_from_html(self.description_ecommerce))
