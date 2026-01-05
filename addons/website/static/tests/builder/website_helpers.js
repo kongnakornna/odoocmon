@@ -140,7 +140,9 @@ export async function setupWebsiteBuilder(
         resolveIframeLoaded = (el) => {
             const iframe = el;
             const styleEl = iframe.contentDocument.createElement("style");
-            styleEl.textContent = /*css*/ `* { transition: none !important; } `;
+            if (!iframe.closest("hoot-fixture.allow-transitions")) {
+                styleEl.textContent = /*css*/ `* { transition: none !important; }`;
+            }
             if (styleContent) {
                 styleEl.textContent += styleContent;
             }
