@@ -200,7 +200,6 @@
                                     <field colspan="2" name="description_sale" nolabel="1" placeholder="This note is added to sales orders and invoices."/>
                                 </group>
                             </group>
-                            <group name="extra_sales"/>  <!-- Hook -->
                         </page>
                         <page
                             string="Prices"
