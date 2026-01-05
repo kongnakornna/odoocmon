@@ -5,10 +5,13 @@ import { DropdownItem } from "@web/core/dropdown/dropdown_item";
 import { registry } from "@web/core/registry";
 import { sortBy } from "@web/core/utils/arrays";
 import { useBus, useService } from "@web/core/utils/hooks";
+import { useCommand } from "@web/core/commands/command_hook";
 import { AccordionItem } from "@web/core/dropdown/accordion_item";
 import { CustomGroupByItem } from "@web/search/custom_group_by_item/custom_group_by_item";
+import { encodeDomainInUrl } from "@web/core/utils/urls";
 import { CheckboxItem } from "@web/core/dropdown/checkbox_item";
 import { FACET_ICONS, GROUPABLE_TYPES } from "@web/search/utils/misc";
+import { _t } from "@web/core/l10n/translation";
 
 const favoriteMenuRegistry = registry.category("favoriteMenu");
 
@@ -37,6 +40,7 @@ export class SearchBarMenu extends Component {
         this.facet_icons = FACET_ICONS;
         // Filter
         this.actionService = useService("action");
+        this.notificationService = useService("notification");
         // GroupBy
         const fields = [];
         for (const [fieldName, field] of Object.entries(this.env.searchModel.searchViewFields)) {
@@ -48,6 +52,9 @@ export class SearchBarMenu extends Component {
         // Favorite
         this.state = useState({ sharedFavoritesExpanded: false });
         useBus(this.env.searchModel, "update", this.render);
+        useCommand(_t("Share View with Filters"), () => this.copyViewUrl(), {
+            hotkey: "alt+shift+h",
+        });
     }
 
     // Filter Panel
@@ -72,6 +79,33 @@ export class SearchBarMenu extends Component {
         } else {
             this.env.searchModel.toggleSearchItem(itemId);
         }
+    }
+
+    /**
+     * Copies to clipboard current url with encoded filters, groupby and orderBy.
+     */
+    copyViewUrl() {
+        const baseUrl = window.location.origin + window.location.pathname;
+        const {
+            preFavorite: { domain, groupBys, orderBy },
+        } = this.env.searchModel._getIrFilterDescription();
+``
+        const queryParts = [];
+        if (domain && domain !== "[]") {
+            const encodedDomain = encodeURIComponent(encodeDomainInUrl(domain));
+            queryParts.push(`domain=${encodedDomain}`);
+        }
+        if (groupBys && groupBys.length > 0) {
+            queryParts.push(`groupBys=${encodeURIComponent(JSON.stringify(groupBys))}`);
+        }
+        if (orderBy && orderBy.length > 0) {
+            queryParts.push(`orderBy=${encodeURIComponent(JSON.stringify(orderBy))}`);
+        }
+
+        const queryString = queryParts.length > 0 ? "?" + queryParts.join("&") : "";
+        navigator.clipboard.writeText(baseUrl + queryString); // TODO Can not work if unsecure browser. --> remove shortcut if unsecure browser
+        // Also raise a warning if the filter might not work in all browsers due to lenght limit
+        this.notificationService.add(_t("Link copied to clipboard."), { type: "success" });
     }
 
     // GroupBy Panel

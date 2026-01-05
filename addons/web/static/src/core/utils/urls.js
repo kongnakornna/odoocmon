@@ -167,3 +167,60 @@ export function compareUrls(_url1, _url2) {
         url1.hash === url2.hash
     );
 }
+
+/**
+ *  Replaces characters if they are not inside of single quotes using a
+ *  even number of quotes following current position lookahead.
+ *
+ *  @param {string} str string to replace from
+ *  @param {string} findRe regexp to match
+ *  @param {string} replacement
+ *  @returns {string} str without the regexp match inside single quotes
+ */
+function replaceOutsideSingleQuotes(str, findRe, replacement) {
+  const lookahead = String.raw`(?=(?:[^']*'[^']*')*[^']*$)`;
+  return str.replace(new RegExp(findRe.source + lookahead, "g"), replacement);
+}
+
+/**
+ * Transforms a standard domain string into a URL-friendly format.
+ *
+ * @param {string} domain
+ * @returns {string} encoded domain
+ */
+export function encodeDomainInUrl(domain) {
+    domain = domain.replace(/"&"/g, "2");
+    domain = domain.replace(/"\|"/g, "3");
+    domain = domain.replace(/"="/g, "4");
+    domain = domain.replace(/">="/g, "5");
+    domain = domain.replace(/"<="/g, "6");
+    domain = domain.replace(/"!="/g, "7");
+    domain = domain.replace(/"/g, "'");
+    domain = replaceOutsideSingleQuotes(domain, /\s+/, "", '"');
+    domain = replaceOutsideSingleQuotes(domain, /,/, "*", '"');
+    domain = replaceOutsideSingleQuotes(domain, /\[/, "0", '"');
+    domain = replaceOutsideSingleQuotes(domain, /\]/, "1", '"');
+
+    return domain;
+}
+
+
+/**
+ * Reverses the transformations applied by encodeDomainInUrl.
+ *
+ * @param {string} domain encoded domain
+ * @returns {string} decoded domain
+ */
+export function decodeDomainFromUrl(domain) {
+    domain = replaceOutsideSingleQuotes(domain, /\*/, ",", "'");
+    domain = replaceOutsideSingleQuotes(domain, /0/, "[", "'");
+    domain = replaceOutsideSingleQuotes(domain, /1/, "]", "'");
+    domain = replaceOutsideSingleQuotes(domain, /2/, '"&"', "'");
+    domain = replaceOutsideSingleQuotes(domain, /3/, '"|"', "'");
+    domain = replaceOutsideSingleQuotes(domain, /4/, '"="', "'");
+    domain = replaceOutsideSingleQuotes(domain, /5/, '">="', "'");
+    domain = replaceOutsideSingleQuotes(domain, /6/, '"<="', "'");
+    domain = replaceOutsideSingleQuotes(domain, /7/, '"!="', "'");
+
+    return domain;
+}
