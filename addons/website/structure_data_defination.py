@@ -1,3 +1,6 @@
+# Part of Odoo. See LICENSE file for full copyright and licensing details.
+
+"""Schema.org JSON-LD Builder for Odoo Website Builder."""
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -28,7 +31,7 @@ class SchemaDefinition:
     type: str
     required: set[str]
     optional: set[str]
-    allow_multiple: frozenset[str] = frozenset()
+    allow_multiple: set[str] = field(default_factory=set)
     nested: dict[str, str | list[str]] = field(default_factory=dict)
 
 # ----------------------------
@@ -46,24 +49,42 @@ SCHEMA_REGISTRY: dict[str, SchemaDefinition] = {
 
     "Organization": SchemaDefinition(
         type="Organization",
+        # There is no required field for Organization, But add as many as
+        # optional fields possible.
         required=set(),
         optional={
-            "name", "url", "logo", "sameAs", "address", "legalName",
-            "taxID", "vatID", "email", "numberOfEmployees", "contactPoint",
+            "address", "alternateName", "contactPoint", "description",
+            "duns", "email", "foundingDate", "globalLocationNumber",
+            "hasMerchantReturnPolicy", "hasMemberProgram", "hasShippingService",
+            "iso6523Code", "legalName", "leiCode", "logo", "naics", "name",
+            "numberOfEmployees", "sameAs", "taxID", "telephone", "vatID", "url",
         },
-        allow_multiple=frozenset({"sameAs", "contactPoint"}),
+        allow_multiple={"sameAs", "contactPoint"},
         nested={
             "logo": "ImageObject",
             "address": "PostalAddress",
             "numberOfEmployees": "QuantitativeValue",
             "contactPoint": "ContactPoint",
+            "hasMerchantReturnPolicy": "MerchantReturnPolicy",
+            "hasShippingService": "ShippingService",
+            "hasMemberProgram": "MemberProgram",
         },
     ),
 
     "ContactPoint": SchemaDefinition(
         type="ContactPoint",
         required={"telephone", "email"},
-        optional={"areaServed", "availableLanguage", "contactOption"},
+        optional={
+            "areaServed", "availableLanguage", "contactOption",
+            "contactType", "faxNumber", "hoursAvailable", "productSupported",
+        },
+        allow_multiple={
+            "areaServed", "availableLanguage", "contactOption", "productSupported",
+        },
+        nested={
+            "hoursAvailable": "OpeningHoursSpecification",
+            "productSupported": "Product",
+        },
     ),
 
     "ImageObject": SchemaDefinition(
@@ -120,7 +141,7 @@ SCHEMA_REGISTRY: dict[str, SchemaDefinition] = {
         type="BreadcrumbList",
         required={"itemListElement"},
         optional=set(),
-        allow_multiple=frozenset({"itemListElement"}),
+        allow_multiple={"itemListElement"},
         nested={"itemListElement": "ListItem"},
     ),
 
@@ -134,7 +155,7 @@ SCHEMA_REGISTRY: dict[str, SchemaDefinition] = {
         type="CollectionPage",
         required=set(),
         optional={"name", "description", "hasPart", "about", "url"},
-        allow_multiple=frozenset({"hasPart"}),
+        allow_multiple={"hasPart"},
         nested={
             "hasPart": ["BlogPosting", "Article", "WebPage", "Product"],
             "about": "Thing",
@@ -154,7 +175,7 @@ SCHEMA_REGISTRY: dict[str, SchemaDefinition] = {
             "description", "image", "sku", "gtin", "gtin13", "brand",
             "offers", "category", "mpn", "review", "aggregateRating", "url",
         },
-        allow_multiple=frozenset({"offers", "review"}),
+        allow_multiple={"offers", "review"},
         nested={
             "brand": "Organization",
             "offers": "Offer",
@@ -207,7 +228,7 @@ SCHEMA_REGISTRY: dict[str, SchemaDefinition] = {
             "description", "image", "brand", "hasVariant",
             "url", "sku", "productGroupID", "variesBy",
         },
-        allow_multiple=frozenset({"hasVariant", "variesBy"}),
+        allow_multiple={"hasVariant", "variesBy"},
         nested={
             "brand": "Organization",
             "hasVariant": "Product",
@@ -218,7 +239,7 @@ SCHEMA_REGISTRY: dict[str, SchemaDefinition] = {
         type="Blog",
         required={"name", "url"},
         optional={"description", "image", "publisher", "blogPost"},
-        allow_multiple=frozenset({"blogPost", "hasPart"}),
+        allow_multiple={"blogPost", "hasPart"},
         nested={
             "publisher": "Organization",
             "image": "ImageObject",
@@ -271,7 +292,7 @@ SCHEMA_REGISTRY: dict[str, SchemaDefinition] = {
             "skills", "responsibilities", "jobBenefits",
             "url", "identifier", "directApply",
         },
-        allow_multiple=frozenset({"employmentType"}),
+        allow_multiple={"employmentType"},
         nested={
             "hiringOrganization": "Organization",
             "jobLocation": "Place",
@@ -293,13 +314,25 @@ SCHEMA_REGISTRY: dict[str, SchemaDefinition] = {
         required={"name", "text", "answerCount", "author"},
         optional={
             "upvoteCount", "datePublished", "url", "acceptedAnswer",
-            "suggestedAnswer",
+            "suggestedAnswer", "dateModified", "image", "video",
         },
-        allow_multiple=frozenset({"suggestedAnswer"}),
+        allow_multiple={"suggestedAnswer"},
         nested={
+            "image": "ImageObject",
+            "video": "VideoObject",
             "author": "Person",
             "acceptedAnswer": "Answer",
             "suggestedAnswer": "Answer",
+        },
+    ),
+
+    "VideoObject": SchemaDefinition(
+        type="VideoObject",
+        required={"name", "thumbnailUrl", "uploadDate"},
+        optional={
+            "contentUrl", "duration", "embedUrl", "expires", "hasPart",
+            "ineligibleRegion", "interactionStatistic", "publication",
+            "regionsAllowed",
         },
     ),
 
@@ -308,6 +341,32 @@ SCHEMA_REGISTRY: dict[str, SchemaDefinition] = {
         required={"text", "datePublished", "author", "url"},
         optional={"upvoteCount"},
         nested={"author": "Person"},
+    ),
+
+    "WebSite": SchemaDefinition(
+        type="WebSite",
+        required={"url", "potentialAction"},
+        optional={"name", "description", "publisher", "inLanguage", "issn"},
+        nested={
+            "potentialAction": "SearchAction",
+            "publisher": "Organization",
+        },
+    ),
+
+    "SearchAction": SchemaDefinition(
+        type="SearchAction",
+        required={"target", "query-input"},
+        optional=set(),
+    ),
+
+    "ItemList": SchemaDefinition(
+        type="ItemList",
+        required={"itemListElement"},
+        optional={"numberOfItems", "name", "description"},
+        allow_multiple={"itemListElement"},
+        nested={
+            "itemListElement": "ListItem",
+        },
     ),
 }
 
@@ -328,6 +387,62 @@ def register_schema(definition: SchemaDefinition) -> None:
         >>> register_schema(custom)
     """
     SCHEMA_REGISTRY[definition.type] = definition
+
+
+def extend_schema(schema_type: str, *,
+                  add_required: set[str] | None = None,
+                  add_optional: set[str] | None = None,
+                  remove_optional: set[str] | None = None,
+                  add_nested: dict[str, str | list[str]] | None = None,
+                  add_allow_multiple: set[str] | None = None) -> None:
+    """
+    Extend an existing schema definition with additional properties.
+
+    Args:
+        schema_type: The schema type to extend
+        add_required: Additional required properties to add
+        add_optional: Additional optional properties to add
+        remove_optional: Optional properties to remove
+        add_nested: Additional nested properties to add
+        add_allow_multiple: Additional properties that allow multiple values
+
+    Example:
+        >>> extend_schema(
+        ...     "Product",
+        ...     add_required={"customField"},
+        ...     add_optional={"additionalInfo"},
+        ...     add_nested={"additionalInfo": "PropertyValue"},
+        ...     add_allow_multiple={"additionalInfo"}
+        ... )
+    """
+    if schema_type not in SCHEMA_REGISTRY:
+        raise ValueError(f"Unknown schema: {schema_type}")
+
+    current = SCHEMA_REGISTRY[schema_type]
+    new_required = set(current.required)
+    new_optional = set(current.optional)
+    new_nested = dict(current.nested)
+    new_allow_multiple = set(current.allow_multiple)
+
+    if add_required:
+        new_required.update(add_required)
+        new_optional -= add_required
+    if add_optional:
+        new_optional.update(add_optional)
+    if remove_optional:
+        new_optional -= remove_optional
+    if add_nested:
+        new_nested.update(add_nested)
+    if add_allow_multiple:
+        new_allow_multiple.update(add_allow_multiple)
+
+    SCHEMA_REGISTRY[schema_type] = SchemaDefinition(
+        type=current.type,
+        required=new_required,
+        optional=new_optional,
+        allow_multiple=frozenset(new_allow_multiple),
+        nested=new_nested,
+    )
 
 # ----------------------------
 # JSON-LD Builder
@@ -489,9 +604,7 @@ class SchemaBuilder:
 
             # Add to values (handle multiple vs single)
             if key in self.definition.allow_multiple:
-                if key not in self.values:
-                    self.values[key] = []
-                self.values[key].extend(builders)
+                self.values.setdefault(key, []).extend(builders)
             else:
                 if len(builders) > 1:
                     raise ValueError(
