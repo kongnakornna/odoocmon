@@ -14,7 +14,7 @@
                             <field name="team_id" class="oe_inline" context="{'kanban_view_ref': 'sales_team.crm_team_view_kanban'}"/>
                         </group>
                     </group>
-                    <field name="opportunity_ids" nolabel="1">
+                    <field name="opportunity_ids" nolabel="1" context="{'list_view_ref': 'crm.crm_lead_list_view_simple'}">
                         <list>
                             <field name="create_date"/>
                             <field name="name" string="Title"/>
