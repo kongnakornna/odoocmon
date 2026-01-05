@@ -9,12 +9,12 @@ import {
 import { BuilderAction } from "@html_builder/core/builder_action";
 import { getValueFromVar } from "@html_builder/utils/utils";
 
-/** @typedef {import("@html_builder/core/builder_action").ActionParams} ActionParams */
 /** @typedef {import("@html_builder/core/builder_action").ActionValue} ActionValue */
 /**
  * @typedef {((
  *      editingElement: HTMLElement,
- *      params: ActionParams,
+ *      styleName: string,
+ *      forceParams?: {force: Boolean, allowImportant: Boolean},
  *      value: ActionValue,
  * ) => boolean)[]} apply_custom_css_style
  */
@@ -301,7 +301,15 @@ export class StyleAction extends BuilderAction {
         return currentValue === value;
     }
     apply({ editingElement, params = {}, value }) {
-        if (!this.delegateTo("apply_custom_css_style", { editingElement, params, value })) {
+        const { mainParam: styleName, ...forceParams } = params;
+        if (
+            !this.delegateTo("apply_custom_css_style", {
+                editingElement,
+                styleName,
+                forceParams,
+                value,
+            })
+        ) {
             this.applyCssStyle({ editingElement, params, value });
         }
     }
