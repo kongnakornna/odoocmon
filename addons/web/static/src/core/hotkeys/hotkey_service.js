@@ -333,10 +333,6 @@ export const hotkeyService = {
                 overlay.classList.add(
                     "o_web_hotkey_overlay",
                     "position-absolute",
-                    "top-0",
-                    "bottom-0",
-                    "start-0",
-                    "end-0",
                     "d-flex",
                     "justify-content-center",
                     "align-items-center",
@@ -344,7 +340,7 @@ export const hotkeyService = {
                     "bg-black-50",
                     "h6"
                 );
-                overlay.style.zIndex = 1;
+                overlay.style.zIndex = 2;
                 const overlayKbd = document.createElement("kbd");
                 overlayKbd.className = "small";
                 overlayKbd.appendChild(document.createTextNode(hotkey.toUpperCase()));
@@ -357,7 +353,17 @@ export const hotkeyService = {
                     // only on its parent.
                     overlayParent = item.el.parentElement;
                 } else {
-                    overlayParent = item.el;
+                    const btnGroup = item.el.closest(".btn-group");
+                    if (btnGroup) {
+                        overlayParent = btnGroup;
+                        overlay.style.left = `${item.el.offsetLeft}px`;
+                        overlay.style.top = `${item.el.offsetTop}px`;
+                        overlay.style.width = `${item.el.offsetWidth}px`;
+                        overlay.style.height = `${item.el.offsetHeight}px`;
+                    } else {
+                        overlayParent = item.el;
+                        overlay.classList.add("top-0", "bottom-0", "start-0", "end-0");
+                    }
                 }
 
                 if (overlayParent.style.position !== "absolute") {
