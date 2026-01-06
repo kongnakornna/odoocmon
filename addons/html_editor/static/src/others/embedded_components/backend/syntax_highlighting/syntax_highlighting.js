@@ -11,6 +11,7 @@ import {
     highlightPre,
 } from "../../core/syntax_highlighting/syntax_highlighting_utils";
 import { CodeToolbar } from "./code_toolbar";
+import { fillEmpty } from "@html_editor/utils/dom";
 
 export class EmbeddedSyntaxHighlightingComponent extends Component {
     static template = "html_editor.EmbeddedSyntaxHighlighting";
@@ -20,6 +21,9 @@ export class EmbeddedSyntaxHighlightingComponent extends Component {
         value: { type: String },
         languageId: { type: String },
         onTextareaFocus: { type: Function },
+        createBaseContainer: { type: Function },
+        setCursorStart: { type: Function },
+        addStep: { type: Function },
         host: { type: Object },
     };
 
@@ -145,6 +149,16 @@ export class EmbeddedSyntaxHighlightingComponent extends Component {
             const newEnd = collapsed ? newStart : selectionEnd + insertedChars;
             this.textarea.setSelectionRange(newStart, newEnd, this.textarea.selectionDirection);
             this.embeddedState.value = this.textarea.value;
+        } else if (ev.key === "Backspace") {
+            // Transform empty code block into base container on backspace.
+            if (this.textarea.value === "") {
+                ev.preventDefault();
+                const baseContainer = this.props.createBaseContainer();
+                fillEmpty(baseContainer);
+                this.props.host.replaceWith(baseContainer);
+                this.props.setCursorStart(baseContainer);
+                this.props.addStep();
+            }
         }
     }
 

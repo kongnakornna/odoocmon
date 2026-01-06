@@ -14,6 +14,7 @@ const CODE_BLOCK_SELECTOR = `div.${CODE_BLOCK_CLASS}`;
 export class SyntaxHighlightingPlugin extends Plugin {
     static id = "syntaxHighlighting";
     static dependencies = [
+        "baseContainer",
         "overlay",
         "history",
         "selection",
@@ -116,6 +117,9 @@ export class SyntaxHighlightingPlugin extends Plugin {
         if (name === "syntaxHighlighting") {
             Object.assign(props, {
                 onTextareaFocus: () => this.dependencies.history.stageFocus(),
+                createBaseContainer: () => this.dependencies.baseContainer.createBaseContainer(),
+                setCursorStart: (el) => this.dependencies.selection.setCursorStart(el),
+                addStep: () => this.dependencies.history.addStep(),
             });
             props.host.removeAttribute("data-syntax-highlighting-autofocus");
         }
