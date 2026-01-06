@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
-from odoo import api, fields, models
+from odoo import api, fields, models, _
 
 
 class CrmMergeOpportunity(models.TransientModel):
@@ -36,15 +36,27 @@ class CrmMergeOpportunity(models.TransientModel):
         'crm.lead', 'merge_opportunity_rel', 'merge_id', 'opportunity_id',
         string='Leads/Opportunities',
         context={'active_test': False})
-    user_id = fields.Many2one('res.users', 'Salesperson', domain="[('share', '=', False)]")
+    user_id = fields.Many2one(
+        'res.users', 'Salesperson', domain="[('share', '=', False)]",
+        compute='_default_user_id', readonly=False, store=True)
     team_id = fields.Many2one(
         'crm.team', 'Sales Team',
         compute='_compute_team_id', readonly=False, store=True)
 
     def action_merge(self):
         self.ensure_one()
-        merge_opportunity = self.opportunity_ids.merge_opportunity(self.user_id.id, self.team_id.id)
-        return merge_opportunity.redirect_lead_opportunity_view()
+        merged = self.opportunity_ids.merge_opportunity(self.user_id.id, self.team_id.id)
+        return {
+            'type': 'ir.actions.client',
+            'tag': 'display_notification',
+            'params': {
+                'message': _('Leads merged'),
+                'type': 'success',
+                'sticky': False,
+                'next': {'type': 'ir.actions.act_window_close'},
+            },
+            'context': {'res_id': merged.id}
+        }
 
     @api.depends('user_id')
     def _compute_team_id(self):
@@ -57,3 +69,16 @@ class CrmMergeOpportunity(models.TransientModel):
                     user_in_team = wizard.env['crm.team'].search_count([('id', '=', wizard.team_id.id), '|', ('user_id', '=', wizard.user_id.id), ('member_ids', '=', wizard.user_id.id)])
                 if not user_in_team:
                     wizard.team_id = wizard.env['crm.team'].search(['|', ('user_id', '=', wizard.user_id.id), ('member_ids', '=', wizard.user_id.id)], limit=1)                    
+
+    @api.depends('opportunity_ids')
+    def _default_user_id(self):
+        for wizard in self:
+            users = []
+            for opportunity in wizard.opportunity_ids:
+                if opportunity.user_id and opportunity.user_id not in users:
+                    users.append(opportunity.user_id)
+
+            if len(users) == 1:
+                wizard.user_id = users[0]
+            else:
+                wizard.user_id = False
