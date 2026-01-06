@@ -2394,12 +2394,15 @@ class SaleOrder(models.Model):
         return self.currency_id.compare_amounts(self.amount_paid, self.amount_total) >= 0
 
     def _get_lang(self):
-        self.ensure_one()
+        if len(self) > 1:
+            order = self[0]
+        else:
+            order = self
 
-        if self.partner_id.lang and not self.partner_id.is_public:
-            return self.partner_id.lang
+        if order.partner_id.lang and not order.partner_id.is_public:
+            return order.partner_id.lang
 
-        return self.env.lang
+        return order.env.lang
 
     @api.model
     def get_import_templates(self):
