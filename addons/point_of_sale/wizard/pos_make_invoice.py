@@ -1,4 +1,4 @@
-from odoo import models, fields, _
+from odoo import _, fields, models, modules, tools
 from odoo.exceptions import UserError
 
 
@@ -41,6 +41,9 @@ class PosMakeInvoice(models.TransientModel):
         if not self.consolidated_billing or len(selected_orders) == 1:
             for order in selected_orders:
                 invoices |= order._generate_pos_order_invoice()
+                if not tools.config['test_enable'] and not modules.module.current_test:
+                    self.env.cr.commit()
+
         else:
             configs = selected_orders.config_id
             partners = selected_orders.partner_id
@@ -70,6 +73,8 @@ class PosMakeInvoice(models.TransientModel):
 
             for _key, orders in grouped_orders:
                 invoices |= orders._generate_pos_order_invoice()
+                if not tools.config['test_enable'] and not modules.module.current_test:
+                    self.env.cr.commit()
 
         if invoices:
             return selected_orders.action_view_invoice()
