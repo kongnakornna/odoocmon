@@ -4,17 +4,16 @@
 #
 msgid ""
 msgstr ""
-"Project-Id-Version: Odoo Server 17.0\n"
+"Project-Id-Version: Odoo Server 19.2a1+e\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2025-02-13 13:18+0000\n"
-"PO-Revision-Date: 2025-02-13 13:18+0000\n"
+"POT-Creation-Date: 2025-12-23 13:46+0000\n"
+"PO-Revision-Date: 2025-12-23 13:46+0000\n"
 "Last-Translator: \n"
 "Language-Team: \n"
-"Language: es\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: \n"
-"Plural-Forms: nplurals=2; plural=n != 1;\n"
+"Plural-Forms: \n"
 
 #. module: l10n_es_edi_sii
 #: model:ir.model,name:l10n_es_edi_sii.model_account_move_send
@@ -24,7 +23,7 @@ msgstr "Envío de movimiento de cuenta"
 #. module: l10n_es_edi_sii
 #: model:ir.model.fields.selection,name:l10n_es_edi_sii.selection__res_company__l10n_es_sii_tax_agency__aeat
 msgid "Agencia Tributaria española"
-msgstr "Agencia Tributaria española"
+msgstr ""
 
 #. module: l10n_es_edi_sii
 #: model:ir.model.fields,field_description:l10n_es_edi_sii.field_account_bank_statement_line__l10n_es_edi_csv
@@ -59,13 +58,13 @@ msgstr "Certificados para facturas SII EDI de España"
 
 #. module: l10n_es_edi_sii
 #: model:ir.model,name:l10n_es_edi_sii.model_res_company
-msgid "Companies"
+msgid "Company"
 msgstr "Compañías"
 
 #. module: l10n_es_edi_sii
 #: model:ir.model,name:l10n_es_edi_sii.model_res_config_settings
 msgid "Config Settings"
-msgstr "Ajustes de configuración"
+msgstr "Opciones de configuración"
 
 #. module: l10n_es_edi_sii
 #: model_terms:ir.actions.act_window,help:l10n_es_edi_sii.l10n_es_edi_sii_certificate_action
@@ -73,51 +72,51 @@ msgid "Create the first certificate"
 msgstr "Crear el primer certificado"
 
 #. module: l10n_es_edi_sii
-#: model:ir.model.fields,field_description:l10n_es_edi_sii.field_account_edi_format__display_name
 #: model:ir.model.fields,field_description:l10n_es_edi_sii.field_account_move__display_name
 #: model:ir.model.fields,field_description:l10n_es_edi_sii.field_account_move_send__display_name
-#: model:ir.model.fields,field_description:l10n_es_edi_sii.field_account_resequence_wizard__display_name
 #: model:ir.model.fields,field_description:l10n_es_edi_sii.field_certificate_certificate__display_name
 #: model:ir.model.fields,field_description:l10n_es_edi_sii.field_res_company__display_name
 #: model:ir.model.fields,field_description:l10n_es_edi_sii.field_res_config_settings__display_name
+#: model:ir.model.fields,field_description:l10n_es_edi_sii.field_sii_service__display_name
 msgid "Display Name"
 msgstr "Nombre mostrado"
 
 #. module: l10n_es_edi_sii
-#: model:ir.model,name:l10n_es_edi_sii.model_account_edi_format
-msgid "EDI format"
-msgstr "Formato EDI"
+#: model:ir.model.fields.selection,name:l10n_es_edi_sii.selection__account_move__l10n_es_edi_sii_state__error
+msgid "Error"
+msgstr ""
+
+#. module: l10n_es_edi_sii
+#. odoo-python
+#: code:addons/l10n_es_edi_sii/models/account_move_send.py:0
+msgid "Error when sending the invoice to SII"
+msgstr ""
 
 #. module: l10n_es_edi_sii
 #: model:ir.model.fields.selection,name:l10n_es_edi_sii.selection__res_company__l10n_es_sii_tax_agency__bizkaia
 msgid "Hacienda Foral de Bizkaia"
-msgstr "Hacienda Foral de Bizkaia"
+msgstr ""
 
 #. module: l10n_es_edi_sii
 #: model:ir.model.fields.selection,name:l10n_es_edi_sii.selection__res_company__l10n_es_sii_tax_agency__gipuzkoa
 msgid "Hacienda Foral de Gipuzkoa"
-msgstr "Hacienda Foral de Gipuzkoa"
+msgstr ""
 
 #. module: l10n_es_edi_sii
-#: model:ir.model.fields,field_description:l10n_es_edi_sii.field_account_edi_format__id
 #: model:ir.model.fields,field_description:l10n_es_edi_sii.field_account_move__id
 #: model:ir.model.fields,field_description:l10n_es_edi_sii.field_account_move_send__id
-#: model:ir.model.fields,field_description:l10n_es_edi_sii.field_account_resequence_wizard__id
 #: model:ir.model.fields,field_description:l10n_es_edi_sii.field_certificate_certificate__id
 #: model:ir.model.fields,field_description:l10n_es_edi_sii.field_res_company__id
 #: model:ir.model.fields,field_description:l10n_es_edi_sii.field_res_config_settings__id
+#: model:ir.model.fields,field_description:l10n_es_edi_sii.field_sii_service__id
 msgid "ID"
-msgstr "ID"
+msgstr ""
 
 #. module: l10n_es_edi_sii
 #. odoo-python
-#: code:addons/l10n_es_edi_sii/models/account_edi_format.py:0
-msgid ""
-"In case of a foreign customer, you need to configure the tax scope on taxes:\n"
-"%s"
+#: code:addons/l10n_es_edi_sii/models/account_move.py:0
+msgid "Invoice sent to SII successfully."
 msgstr ""
-"En el caso de un cliente extranjero, es necesario configurar el ámbito fiscal en impuestos:\n"
-"%s"
 
 #. module: l10n_es_edi_sii
 #: model:ir.model.fields,field_description:l10n_es_edi_sii.field_account_bank_statement_line__l10n_es_edi_is_required
@@ -137,49 +136,13 @@ msgid "L10N Es Sii Certificate"
 msgstr "L10N ES Certificado SII"
 
 #. module: l10n_es_edi_sii
-#. odoo-python
-#: code:addons/l10n_es_edi_sii/models/account_edi_format.py:0
-msgid "Line %s should only have one main tax."
-msgstr "La línea %s solo debe tener un impuesto principal."
-
-#. module: l10n_es_edi_sii
-#. odoo-python
-#: code:addons/l10n_es_edi_sii/models/account_edi_format.py:0
-msgid "Line %s should only have one no sujeto (localizations) tax."
-msgstr "La línea %s solo debe tener un impuesto no sujeto (localizaciones)."
-
-#. module: l10n_es_edi_sii
-#. odoo-python
-#: code:addons/l10n_es_edi_sii/models/account_edi_format.py:0
-msgid "Line %s should only have one no sujeto tax."
-msgstr "La línea %s solo debe tener un impuesto no sujeto."
-
-#. module: l10n_es_edi_sii
-#. odoo-python
-#: code:addons/l10n_es_edi_sii/models/account_edi_format.py:0
-msgid "Line %s should only have one recargo tax."
-msgstr "La línea %s solo debe tener un impuesto de recargo."
-
-#. module: l10n_es_edi_sii
-#. odoo-python
-#: code:addons/l10n_es_edi_sii/models/account_edi_format.py:0
-msgid "Line %s should only have one retention tax."
-msgstr "La línea %s solo debe tener un impuesto de retención."
-
-#. module: l10n_es_edi_sii
-#. odoo-python
-#: code:addons/l10n_es_edi_sii/models/account_edi_format.py:0
-msgid "Line %s should only have one sujeto tax."
-msgstr "La línea %s solo debe tener un impuesto sujeto."
-
-#. module: l10n_es_edi_sii
 #: model_terms:ir.ui.view,arch_db:l10n_es_edi_sii.res_config_settings_view_form
 msgid "Manage certificates (SII)"
 msgstr "Gestionar certificados (SII)"
 
 #. module: l10n_es_edi_sii
 #. odoo-python
-#: code:addons/l10n_es_edi_sii/models/account_edi_format.py:0
+#: code:addons/l10n_es_edi_sii/models/sii_service.py:0
 msgid ""
 "Networking error:\n"
 "%s"
@@ -194,13 +157,13 @@ msgstr "No se ha seleccionado ninguna agencia tributaria: SII no activado."
 
 #. module: l10n_es_edi_sii
 #. odoo-python
-#: code:addons/l10n_es_edi_sii/models/account_edi_format.py:0
+#: code:addons/l10n_es_edi_sii/models/sii_service.py:0
 msgid "Please configure the certificate for SII."
 msgstr "Configure el certificado para el SII."
 
 #. module: l10n_es_edi_sii
 #. odoo-python
-#: code:addons/l10n_es_edi_sii/models/account_edi_format.py:0
+#: code:addons/l10n_es_edi_sii/models/sii_service.py:0
 msgid "Please specify a tax agency on your company for SII."
 msgstr "Especifique una agencia tributaria en su compañía para el SII"
 
@@ -223,15 +186,12 @@ msgid "Registro de Libros connection SII"
 msgstr "Connexión con el Registro de Libros mediante SII"
 
 #. module: l10n_es_edi_sii
-#: model:ir.model,name:l10n_es_edi_sii.model_account_resequence_wizard
-msgid "Remake the sequence of Journal Entries."
-msgstr "Haga de nuevo la secuencia de asientos contables."
-
-#. module: l10n_es_edi_sii
+#. odoo-python
+#: code:addons/l10n_es_edi_sii/models/account_move.py:0
 #: model:ir.model.fields.selection,name:l10n_es_edi_sii.selection__certificate_certificate__scope__sii
 #: model_terms:ir.ui.view,arch_db:l10n_es_edi_sii.certificate_certificate_view_search
 msgid "SII"
-msgstr "SII"
+msgstr ""
 
 #. module: l10n_es_edi_sii
 #: model:ir.model.fields,field_description:l10n_es_edi_sii.field_res_company__l10n_es_sii_test_env
@@ -245,9 +205,38 @@ msgid "SII certificates"
 msgstr "Certificados SII"
 
 #. module: l10n_es_edi_sii
+#. odoo-python
+#: code:addons/l10n_es_edi_sii/models/account_move_send.py:0
+msgid "Send the e-invoice data to SII"
+msgstr ""
+
+#. module: l10n_es_edi_sii
+#. odoo-python
+#: code:addons/l10n_es_edi_sii/models/account_move_send.py:0
+#: model_terms:ir.ui.view,arch_db:l10n_es_edi_sii.view_move_form_inherit_l10n_es_edi
+msgid "Send to SII"
+msgstr ""
+
+#. module: l10n_es_edi_sii
+#: model:ir.model.fields.selection,name:l10n_es_edi_sii.selection__account_move__l10n_es_edi_sii_state__sent
+msgid "Sent"
+msgstr ""
+
+#. module: l10n_es_edi_sii
 #: model:ir.ui.menu,name:l10n_es_edi_sii.menu_l10n_es_edi_sii_root
 msgid "Spain SII"
 msgstr "SII España"
+
+#. module: l10n_es_edi_sii
+#: model:ir.model.fields,field_description:l10n_es_edi_sii.field_account_bank_statement_line__l10n_es_edi_sii_state
+#: model:ir.model.fields,field_description:l10n_es_edi_sii.field_account_move__l10n_es_edi_sii_state
+msgid "Spain SII Status"
+msgstr ""
+
+#. module: l10n_es_edi_sii
+#: model:ir.model,name:l10n_es_edi_sii.model_sii_service
+msgid "Spanish SII Service"
+msgstr ""
 
 #. module: l10n_es_edi_sii
 #: model:ir.model.fields,field_description:l10n_es_edi_sii.field_res_company__l10n_es_sii_tax_agency
@@ -272,21 +261,26 @@ msgstr ""
 
 #. module: l10n_es_edi_sii
 #. odoo-python
-#: code:addons/l10n_es_edi_sii/models/account_edi_format.py:0
+#: code:addons/l10n_es_edi_sii/models/sii_service.py:0
 msgid "The SSL certificate could not be validated."
 msgstr "No se ha podido validar el certificado SSL"
 
 #. module: l10n_es_edi_sii
 #. odoo-python
-#: code:addons/l10n_es_edi_sii/models/account_edi_format.py:0
+#: code:addons/l10n_es_edi_sii/models/sii_service.py:0
 msgid "The web service is not responding"
 msgstr "El servicio web no responde"
 
 #. module: l10n_es_edi_sii
 #. odoo-python
-#: code:addons/l10n_es_edi_sii/models/account_edi_format.py:0
+#: code:addons/l10n_es_edi_sii/models/sii_service.py:0
 msgid "This was accepted with errors: "
 msgstr "Esto se ha aceptado con errores:"
+
+#. module: l10n_es_edi_sii
+#: model:ir.model.fields.selection,name:l10n_es_edi_sii.selection__account_move__l10n_es_edi_sii_state__to_send
+msgid "To Send"
+msgstr ""
 
 #. module: l10n_es_edi_sii
 #: model:ir.model.fields,help:l10n_es_edi_sii.field_res_company__l10n_es_sii_test_env
@@ -296,13 +290,7 @@ msgstr "Utilizar el entorno de prueba para SII"
 
 #. module: l10n_es_edi_sii
 #. odoo-python
-#: code:addons/l10n_es_edi_sii/models/account_edi_format.py:0
-msgid "VAT number is missing on company %s"
-msgstr "Falta el NIF de la compañía %s"
-
-#. module: l10n_es_edi_sii
-#. odoo-python
-#: code:addons/l10n_es_edi_sii/models/account_edi_format.py:0
+#: code:addons/l10n_es_edi_sii/models/sii_service.py:0
 msgid ""
 "We saw that this invoice was sent correctly before, but we did not treat the"
 " response.  Make sure it is not because of a wrong configuration."
@@ -312,13 +300,6 @@ msgstr ""
 
 #. module: l10n_es_edi_sii
 #. odoo-python
-#: code:addons/l10n_es_edi_sii/models/account_edi_format.py:0
-msgid "You should put a vendor reference on this vendor bill. "
-msgstr ""
-"Debe poner una referencia del proveedor en esta factura del proveedor."
-
-#. module: l10n_es_edi_sii
-#. odoo-python
-#: code:addons/l10n_es_edi_sii/models/account_edi_format.py:0
+#: code:addons/l10n_es_edi_sii/models/sii_service.py:0
 msgid "[%(error_code)s] %(error_message)s"
-msgstr "[%(error_code)s] %(error_message)s"
+msgstr ""
