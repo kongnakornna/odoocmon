@@ -732,13 +732,33 @@ class Channel(models.Model):
 
     def _message_post_after_hook(self, message, msg_vals):
         """
-        Automatically set the message posted by the current user as seen for themselves.
+            - Automatically set the message posted by the current user as seen for themselves.
+            - Add mentioned partners to sub-channel.
         """
         if (current_channel_member := self.env["discuss.channel.member"].search([
             ("channel_id", "=", self.id), ("is_self", "=", True)
         ])) and message.is_current_user_or_guest_author:
             current_channel_member._set_last_seen_message(message, notify=False)
             current_channel_member._set_new_message_separator(message.id + 1, sync=True)
+        if self.parent_channel_id and message.partner_ids:
+            domain = expression.AND([
+                [("channel_id", "=", self.parent_channel_id.id)],
+                [("partner_id", "in", message.partner_ids.ids)],
+                [("partner_id", "not in", self.channel_member_ids.partner_id.ids)],
+                [("mute_until_dt", "=", False)],
+                [("partner_id.user_ids.res_users_settings_ids.mute_until_dt", "=", False)],
+                expression.OR([
+                    [("channel_id.channel_type", "!=", "channel")],
+                    [("custom_notifications", "in", ("all", "mentions"))],
+                    expression.AND([
+                        [("custom_notifications", "=", False)],
+                        [("partner_id.user_ids.res_users_settings_ids.channel_notifications", "!=", "no_notif")],
+                    ]),
+                ]),
+            ])
+            # sudo: discuss.channel.member - reading other members settings is allowed
+            if partners_to_add := self.env["discuss.channel.member"].sudo().search(domain).partner_id:
+                self._add_members(partners=partners_to_add)
         return super()._message_post_after_hook(message, msg_vals)
 
     def _check_can_update_message_content(self, message):
