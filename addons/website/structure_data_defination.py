@@ -1,6 +1,31 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
-"""Schema.org JSON-LD Builder for Odoo Website Builder."""
+"""
+Schema.org JSON-LD Builder for Website module.
+
+This builder aims to facilitate the creation of structured data
+in compliance with Schema.org specifications.
+
+Features:
+    - Type-safe property setting with validation (in test mode)
+    - Automatic snake_case to camelCase conversion
+    - Nested schema support with type checking
+    - Multiple value support for array properties
+    - Method chaining for clean API
+    - Predefined schema definitions for common types
+
+Components:
+    - SchemaDefinition: Data class defining schema types and properties
+    - SchemaBuilder: Main class for building schema nodes
+        - set(): Set properties on the schema
+        - add_nested(): Add nested schema nodes
+        - validate(): Validate required fields and types
+        - render_json(): Render schema as JSON-LD string
+        - render_structured_data_list(): Render multiple schemas as JSON-LD array
+        - create_id_reference(): Create a schema reference by @id
+    - SchemaRenderer: Renders SchemaBuilder instances to JSON-LD strings
+        - render(): Render a SchemaBuilder to a JSON-LD dictionary
+"""
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -9,7 +34,17 @@ from datetime import timezone
 from typing_extensions import Any
 
 from odoo import fields
+from odoo.tools import config
 from odoo.tools.json import scriptsafe
+
+# Validate in test mode only
+_VALIDATION_ENABLED = bool(config['test_enable']) or False
+
+
+def is_validation_enabled() -> bool:
+    """Check if schema validation is currently enabled."""
+    return _VALIDATION_ENABLED
+
 
 # ----------------------------
 # Schema Contract
@@ -238,7 +273,7 @@ SCHEMA_REGISTRY: dict[str, SchemaDefinition] = {
     "Blog": SchemaDefinition(
         type="Blog",
         required={"name", "url"},
-        optional={"description", "image", "publisher", "blogPost"},
+        optional={"description", "image", "publisher", "blogPost", "hasPart"},
         allow_multiple={"blogPost", "hasPart"},
         nested={
             "publisher": "Organization",
@@ -440,7 +475,7 @@ def extend_schema(schema_type: str, *,
         type=current.type,
         required=new_required,
         optional=new_optional,
-        allow_multiple=frozenset(new_allow_multiple),
+        allow_multiple=new_allow_multiple,
         nested=new_nested,
     )
 
@@ -454,11 +489,14 @@ class SchemaBuilder:
     Fluent builder for creating Schema.org JSON-LD structures.
 
     Features:
-        - Type-safe property setting with validation
+        - Type-safe property setting with validation (in test mode)
         - Automatic snake_case to camelCase conversion
         - Nested schema support with type checking
         - Multiple value support for array properties
         - Method chaining for clean API
+
+    Validation is only performed when:
+        - Odoo is running in test mode
 
     Example:
         >>> product = SchemaBuilder("Product")
@@ -466,7 +504,7 @@ class SchemaBuilder:
         >>>
         >>> offer = SchemaBuilder("Offer")
         >>> offer.set(price=999.99, price_currency="USD", availability="InStock")
-        >>> product.add_nested("offers", offer)
+        >>> product.add_nested(offers=offer)
         >>>
         >>> json_ld = product.render_json()
     """
@@ -508,11 +546,8 @@ class SchemaBuilder:
 
     def set(self, **kwargs) -> SchemaBuilder:
         """
-        Set properties on the schema with validation.
-
+        Set properties on the schema.
         Properties are automatically converted from snake_case to camelCase.
-        Validates that properties are allowed on the schema type and checks
-        multiple value constraints.
 
         Args:
             **kwargs: Property name-value pairs
@@ -520,32 +555,13 @@ class SchemaBuilder:
         Returns:
             Self for method chaining
 
-        Raises:
-            ValueError: If property requires nesting (use add_nested)
-            ValueError: If property is not allowed or constraints are violated
-            ValueError: If multiple values are provided for single-value properties
-
         Example:
             >>> product = SchemaBuilder("Product")
-            >>> product.set(
-            ...     name="Widget",
-            ...     price=29.99,
-            ...     brand="BrandName"
-            ... )
+            >>> product.set(name="Widget", price=29.99, brand="BrandName")
         """
+        # Always store values (with key normalization)
         for raw_key, value in kwargs.items():
             key = self._normalize_key(raw_key)
-            if key in self.definition.nested or self._contains_schema_builder(value):
-                raise ValueError(
-                    f"Property '{key}' on schema '{self.definition.type}' requires a nested schema. "
-                    "Use add_nested() instead.",
-                )
-            if key not in self.definition.required and key not in self.definition.optional and key != "@id":
-                raise ValueError(
-                    f"Property '{key}' is not allowed on schema '{self.definition.type}'",
-                )
-            if isinstance(value, (list, tuple)) and key not in self.definition.allow_multiple:
-                raise ValueError(f"'{key}' does not allow multiple values")
             self.values[key] = value
         return self
 
@@ -566,78 +582,79 @@ class SchemaBuilder:
             ...     brand=brand,
             ...     aggregateRating=rating
             ... )
-
-            >>> # Or with list for multiple items
-            >>> blog.add_nested(
-            ...     hasPart=[post1, post2, post3]
-            ... )
         """
         for raw_key, builder in kwargs.items():
             if not builder:
                 continue
 
             key = self._normalize_key(raw_key)
-            expected = self.definition.nested.get(key)
-
-            if expected is None:
-                available = list(self.definition.nested.keys())
-                raise ValueError(
-                    f"Property '{key}' on '{self.definition.type}' does not allow nested schemas"
-                    + (f". Nestable properties: {', '.join(available)}" if available else ""),
-                )
-
-            builders = builder if isinstance(builder, (list, tuple)) else [builder]
-            # Validate each builder's type
-            for b in builders:
-                if isinstance(expected, list):
-                    if b.definition.type not in expected:
-                        raise ValueError(
-                            f"Property '{key}' on '{self.definition.type}' expects one of {expected}, "
-                            f"but got '{b.definition.type}'",
-                        )
-                else:
-                    if b.definition.type != expected:
-                        raise ValueError(
-                            f"Property '{key}' on '{self.definition.type}' expects '{expected}', "
-                            f"but got '{b.definition.type}'",
-                        )
-
-            # Add to values (handle multiple vs single)
-            if key in self.definition.allow_multiple:
-                self.values.setdefault(key, []).extend(builders)
+            if isinstance(builder, (list, tuple)):
+                self.values.setdefault(key, []).extend(builder)
             else:
-                if len(builders) > 1:
-                    raise ValueError(
-                        f"Property '{key}' on '{self.definition.type}' does not allow multiple values",
-                    )
-                self.values[key] = builder
+                if key in self.definition.allow_multiple:
+                    self.values.setdefault(key, []).append(builder)
+                else:
+                    self.values[key] = builder
         return self
 
     def validate(self):
         """
         Validate that all required fields are present.
 
+        This method is always available but only performs validation
+        when explicitly called (typically in tests).
+
         Recursively validates nested schemas as well.
 
         Raises:
             ValueError: If required fields are missing or nested schemas are invalid
-
-        Example:
-            >>> offer = SchemaBuilder("Offer")
-            >>> offer.set(price=99.99)  # Missing priceCurrency
-            >>> offer.validate()  # Raises ValueError
         """
         if self._is_reference:
             return
-        # Check required fields
+
         missing = self.definition.required - self.values.keys()
         if missing:
             raise ValueError(
-                f"Missing required fields for '{self.definition.type}': {', '.join(sorted(missing))}",
+                f"Missing required fields for '{self.definition.type}': "
+                f"{', '.join(sorted(missing))}",
             )
 
-        # Validate nested schemas recursively
+        allowed = self.definition.required | self.definition.optional | {"@id"}
+        invalid = self.values.keys() - allowed
+        if invalid:
+            raise ValueError(
+                f"Invalid properties on '{self.definition.type}': "
+                f"{', '.join(sorted(invalid))}",
+            )
+
         for key, value in self.values.items():
+            if key in self.definition.nested:
+                expected = self.definition.nested[key]
+                builders = value if isinstance(value, (list, tuple)) else [value]
+
+                for b in builders:
+                    if not isinstance(b, SchemaBuilder):
+                        raise TypeError(f"Property '{key}' on '{self.definition.type}' expects a SchemaBuilder")
+
+                    if isinstance(expected, list):
+                        if b.definition.type not in expected:
+                            raise ValueError(
+                                f"Property '{key}' on '{self.definition.type}' expects one of {expected}, "
+                                f"got '{b.definition.type}'",
+                            )
+                    else:
+                        if b.definition.type != expected:
+                            raise ValueError(
+                                f"Property '{key}' on '{self.definition.type}' expects '{expected}', "
+                                f"got '{b.definition.type}'",
+                            )
+            elif self._contains_schema_builder(self.values[key]):
+                # Someone used set() with a SchemaBuilder - should use add_nested()
+                raise ValueError(
+                    f"Property '{key}' contains a SchemaBuilder. Use add_nested() instead of set().",
+                )
+
+        for value in self.values.values():
             if isinstance(value, SchemaBuilder):
                 value.validate()
             elif isinstance(value, (list, tuple)):
@@ -672,7 +689,8 @@ class SchemaBuilder:
     def render_json(self, *, indent: int = 2) -> str:
         """
         Render the schema as JSON-LD string.
-        Validates the schema before rendering.
+
+        In test mode: Validates schema before rendering.
 
         Args:
             indent: JSON indentation level (default: 2)
@@ -681,7 +699,7 @@ class SchemaBuilder:
             JSON-LD string ready for use in HTML
 
         Raises:
-            ValueError: If schema validation fails
+            ValueError: (Only in test mode) If schema validation fails
 
         Example:
             >>> product = SchemaBuilder("Product")
@@ -689,7 +707,7 @@ class SchemaBuilder:
             >>> json_ld = product.render_json()
         """
         return scriptsafe.dumps(
-            SchemaRenderer.render(self),
+            SchemaRenderer.render(self, validate=is_validation_enabled()),
             indent=indent,
         )
 
@@ -698,7 +716,7 @@ class SchemaBuilder:
         """
         Render multiple schemas as a JSON-LD array.
 
-        Useful when you need multiple schemas on a single page (e.g., Organization + WebSite).
+        In test mode: Validates all schemas before rendering.
 
         Args:
             builders: List of SchemaBuilder instances
@@ -708,7 +726,7 @@ class SchemaBuilder:
             JSON-LD array string, or False if builders is empty
 
         Raises:
-            ValueError: If any schema validation fails
+            ValueError: (Only in test mode) If any schema validation fails
 
         Example:
             >>> org = SchemaBuilder("Organization")
@@ -720,7 +738,7 @@ class SchemaBuilder:
         if not builders:
             return False
         return scriptsafe.dumps(
-            [SchemaRenderer.render(b) for b in builders],
+            [SchemaRenderer.render(b, validate=is_validation_enabled()) for b in builders],
             indent=indent,
         )
 
@@ -733,7 +751,7 @@ class SchemaBuilder:
 
         Args:
             schema_type: The schema type
-            id_value: The @id value (URL)
+            _id: The @id value (URL)
 
         Returns:
             SchemaBuilder with only @id set
@@ -749,7 +767,7 @@ class SchemaBuilder:
             ...     "Organization",
             ...     "https://example.com/#organization"
             ... )
-            >>> person.add_nested("worksFor", org_ref)
+            >>> person.add_nested(works_for=org_ref)
         """
         ref = SchemaBuilder(schema_type, is_reference=True)
         ref.values['@id'] = _id
@@ -757,27 +775,30 @@ class SchemaBuilder:
 
 
 # ----------------------------
-# Renderer with double quotes
+# Schema Renderer
 # ----------------------------
 
 
 class SchemaRenderer:
     @staticmethod
-    def render(builder: SchemaBuilder, *, include_context=True):
+    def render(builder: SchemaBuilder, *, include_context=True, validate=True):
         """
         Render a SchemaBuilder to a JSON-LD dictionary.
 
         Args:
             builder: The schema node to render
             include_context: Whether to include the @context key (default: True)
+            validate: Whether to validate before rendering (default: True)
 
         Returns:
             JSON-LD dictionary
 
         Raises:
-            ValueError: If validation fails
+            ValueError: If validation is enabled and fails
         """
-        builder.validate()
+        if validate:
+            builder.validate()
+
         data: dict[str, Any] = {
             "@type": builder.definition.type,
         }
@@ -785,7 +806,7 @@ class SchemaRenderer:
             data["@context"] = "https://schema.org"
 
         for key, value in builder.values.items():
-            normalized = SchemaRenderer._normalize(value)
+            normalized = SchemaRenderer._normalize(value, validate=validate)
             if normalized is None or normalized == []:
                 continue
             if key == "@id":
@@ -795,21 +816,27 @@ class SchemaRenderer:
         return data
 
     @staticmethod
-    def _normalize(value):
+    def _normalize(value, validate=True):
         """
         Normalize a value for JSON-LD rendering.
 
         Args:
             value: The value to normalize.
+            validate: Whether to validate nested schemas
+
         Returns:
             The normalized value, or None if the value should be omitted.
         """
         if value is None or value is False:
             return None
         if isinstance(value, SchemaBuilder):
-            return SchemaRenderer.render(value, include_context=False)
+            return SchemaRenderer.render(value, include_context=False, validate=validate)
         if isinstance(value, (list, tuple)):
-            normalized = [SchemaRenderer._normalize(v) for v in value if v not in (None, False)]
+            normalized = [
+                SchemaRenderer._normalize(v, validate=validate)
+                for v in value
+                if v not in (None, False)
+            ]
             if not normalized:
                 return None
             # If array contains single value then it is okay to not be an array
