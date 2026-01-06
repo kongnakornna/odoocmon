@@ -185,7 +185,7 @@ export async function setupInteractionsInIframe(iframe, options = {}) {
         // eslint-disable-next-line no-unused-vars
         whitelistInteractions = [],
         patches = {},
-        loadFrontendAssets = true,
+        loadFrontendAssets = false,
         enableEditInteractions = false,
     } = options;
 
@@ -332,15 +332,19 @@ export async function setupInteractionsInIframe(iframe, options = {}) {
          * Stop all interactions in the iframe
          */
         stopInteractions: (el) => {
-            const interactionService = iframeWindow.odoo?.loader?.modules?.get?.(
-                "@web/public/interaction_service"
-            );
-            if (interactionService?.publicInteractionService) {
-                // The service is a singleton stored on the window
-                const service = iframeWindow.odoo.__publicInteractionService;
-                if (service?.stopInteractions) {
-                    return service.stopInteractions(el);
-                }
+            // Try multiple ways to get the service
+            let service = iframeWindow.odoo?.__websitePublicInteractionService;
+
+            // Fallback: try to get from env.services if available
+            if (!service) {
+                const env = iframeWindow.odoo?.__WOWL_DEBUG__?.root?.env;
+                service = env?.services?.["public.interactions"];
+            }
+
+            if (service?.stopInteractions) {
+                return service.stopInteractions(el);
+            } else {
+                console.warn("Cannot stop interactions: service not found or not ready");
             }
         },
 
@@ -348,14 +352,19 @@ export async function setupInteractionsInIframe(iframe, options = {}) {
          * Start interactions in the iframe
          */
         startInteractions: (el) => {
-            const interactionService = iframeWindow.odoo?.loader?.modules?.get?.(
-                "@web/public/interaction_service"
-            );
-            if (interactionService?.publicInteractionService) {
-                const service = iframeWindow.odoo.__publicInteractionService;
-                if (service?.startInteractions) {
-                    return service.startInteractions(el);
-                }
+            // Try multiple ways to get the service
+            let service = iframeWindow.odoo?.__websitePublicInteractionService;
+
+            // Fallback: try to get from env.services if available
+            if (!service) {
+                const env = iframeWindow.odoo?.__WOWL_DEBUG__?.root?.env;
+                service = env?.services?.["public.interactions"];
+            }
+
+            if (service?.startInteractions) {
+                return service.startInteractions(el);
+            } else {
+                console.warn("Cannot start interactions: service not found or not ready");
             }
         },
     };

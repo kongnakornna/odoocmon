@@ -353,6 +353,7 @@ export async function setupWebsiteBuilder(
         waitSidebarUpdated,
         getIframeCore: iframeInteractionAPI ? () => iframeInteractionAPI.getCore() : null,
         iframeInteractionAPI,
+        stopInteraction: iframeInteractionAPI?.stopInteractions || null,
     };
 }
 
