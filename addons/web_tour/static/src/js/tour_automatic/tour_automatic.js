@@ -201,6 +201,8 @@ export class TourAutomatic {
             // console.error notifies the test runner that the tour failed.
             browser.console.error(error);
         }
+        // console.error notifies the test runner that the tour failed.
+        browser.console.error(error);
     }
 
     async pause() {
