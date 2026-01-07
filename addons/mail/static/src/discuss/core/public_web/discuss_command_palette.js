@@ -25,20 +25,26 @@ class CreateChatDialog extends Component {
         this.store = useService("mail.store");
         this.invitePeopleState = useState({
             selectablePartners: [],
-            selectedPartners: [],
             searchStr: this.props.name,
+        });
+        this.state = useState({
+            selectedPartners: [],
         });
     }
 
+    onSelectionChange(selectedPartners) {
+        this.state.selectedPartners = selectedPartners;
+    }
+
     get createText() {
-        if (this.invitePeopleState.selectedPartners.length === 1) {
+        if (this.state.selectedPartners.length === 1) {
             return _t("Open Chat");
         }
         return _t("Create Group Chat");
     }
 
     onClickConfirm() {
-        const selectedPartnersId = this.invitePeopleState.selectedPartners.map((p) => p.id);
+        const selectedPartnersId = this.state.selectedPartners.map((p) => p.id);
         const partners_to = [
             ...new Set([this.store.self_user?.partner_id.id, ...selectedPartnersId]),
         ];
