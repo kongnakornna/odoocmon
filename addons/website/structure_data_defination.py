@@ -1,7 +1,7 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
 """
-Schema.org JSON-LD Builder for Website module.
+Schema.org JSON-LD Builder for Website module(s).
 
 This builder aims to facilitate the creation of structured data
 in compliance with Schema.org specifications.
@@ -75,6 +75,45 @@ class SchemaDefinition:
 
 
 SCHEMA_REGISTRY: dict[str, SchemaDefinition] = {
+    # Core / Common Types
+    "Thing": SchemaDefinition(
+        type="Thing",
+        required=set(),
+        optional={"name", "description", "url"},
+    ),
+
+    "ImageObject": SchemaDefinition(
+        type="ImageObject",
+        required={"url"},
+        optional={"width", "height", "caption"},
+    ),
+
+    "PropertyValue": SchemaDefinition(
+        type="PropertyValue",
+        required={"name", "value"},
+        optional=set(),
+    ),
+
+    "QuantitativeValue": SchemaDefinition(
+        type="QuantitativeValue",
+        required={"unitText"},
+        optional={"minValue", "maxValue", "value"},
+    ),
+
+    "MonetaryAmount": SchemaDefinition(
+        type="MonetaryAmount",
+        required={"currency"},
+        optional={"value"},
+        nested={"value": "QuantitativeValue"},
+    ),
+
+    "Country": SchemaDefinition(
+        type="Country",
+        required={"name"},
+        optional={"alternateName"},
+    ),
+
+    # Person & Organization
     "Person": SchemaDefinition(
         type="Person",
         required={"name"},
@@ -122,18 +161,7 @@ SCHEMA_REGISTRY: dict[str, SchemaDefinition] = {
         },
     ),
 
-    "ImageObject": SchemaDefinition(
-        type="ImageObject",
-        required={"url"},
-        optional={"width", "height", "caption"},
-    ),
-
-    "WebPage": SchemaDefinition(
-        type="WebPage",
-        required=set(),
-        optional={"name", "description", "lastReviewed"},
-    ),
-
+    # Address & Location
     "PostalAddress": SchemaDefinition(
         type="PostalAddress",
         required={
@@ -153,229 +181,11 @@ SCHEMA_REGISTRY: dict[str, SchemaDefinition] = {
         nested={"address": "PostalAddress"},
     ),
 
-    "QuantitativeValue": SchemaDefinition(
-        type="QuantitativeValue",
-        required={"unitText"},
-        optional={"minValue", "maxValue", "value"},
-    ),
-
-    "MonetaryAmount": SchemaDefinition(
-        type="MonetaryAmount",
-        required={"currency"},
-        optional={"value"},
-        nested={"value": "QuantitativeValue"},
-    ),
-
-    "ListItem": SchemaDefinition(
-        type="ListItem",
-        required={"position", "name"},
-        optional={"item"},
-    ),
-
-    "BreadcrumbList": SchemaDefinition(
-        type="BreadcrumbList",
-        required={"itemListElement"},
-        optional=set(),
-        allow_multiple={"itemListElement"},
-        nested={"itemListElement": "ListItem"},
-    ),
-
-    "Country": SchemaDefinition(
-        type="Country",
-        required={"name"},
-        optional={"alternateName"},
-    ),
-
-    "CollectionPage": SchemaDefinition(
-        type="CollectionPage",
+    # Web / Navigation
+    "WebPage": SchemaDefinition(
+        type="WebPage",
         required=set(),
-        optional={"name", "description", "hasPart", "about", "url"},
-        allow_multiple={"hasPart"},
-        nested={
-            "hasPart": ["BlogPosting", "Article", "WebPage", "Product"],
-            "about": "Thing",
-        },
-    ),
-
-    "Thing": SchemaDefinition(
-        type="Thing",
-        required=set(),
-        optional={"name", "description", "url"},
-    ),
-
-    "Product": SchemaDefinition(
-        type="Product",
-        required={"name"},
-        optional={
-            "description", "image", "sku", "gtin", "gtin13", "brand",
-            "offers", "category", "mpn", "review", "aggregateRating", "url",
-        },
-        allow_multiple={"offers", "review"},
-        nested={
-            "brand": "Organization",
-            "offers": "Offer",
-            "review": "Review",
-            "aggregateRating": "AggregateRating",
-        },
-    ),
-
-    "Offer": SchemaDefinition(
-        type="Offer",
-        required={"price", "priceCurrency"},
-        optional={
-            "url", "itemCondition", "priceValidUntil", "seller",
-            "eligibleRegion", "validFrom", "sku", "availability",
-        },
-        nested={
-            "seller": "Organization",
-            "eligibleRegion": "Country",
-        },
-    ),
-
-    "Review": SchemaDefinition(
-        type="Review",
-        required={"author", "reviewBody", "reviewRating"},
-        optional={"datePublished", "publisher", "itemReviewed", "name"},
-        nested={
-            "author": "Person",
-            "publisher": "Organization",
-            "itemReviewed": "Product",
-            "reviewRating": "Rating",
-        },
-    ),
-
-    "Rating": SchemaDefinition(
-        type="Rating",
-        required={"ratingValue"},
-        optional={"bestRating", "worstRating"},
-    ),
-
-    "AggregateRating": SchemaDefinition(
-        type="AggregateRating",
-        required={"ratingValue", "reviewCount"},
-        optional={"bestRating", "worstRating", "ratingCount"},
-    ),
-
-    "ProductGroup": SchemaDefinition(
-        type="ProductGroup",
-        required={"name"},
-        optional={
-            "description", "image", "brand", "hasVariant",
-            "url", "sku", "productGroupID", "variesBy",
-        },
-        allow_multiple={"hasVariant", "variesBy"},
-        nested={
-            "brand": "Organization",
-            "hasVariant": "Product",
-        },
-    ),
-
-    "Blog": SchemaDefinition(
-        type="Blog",
-        required={"name", "url"},
-        optional={"description", "image", "publisher", "blogPost", "hasPart"},
-        allow_multiple={"blogPost", "hasPart"},
-        nested={
-            "publisher": "Organization",
-            "image": "ImageObject",
-            "blogPost": "BlogPosting",
-            "hasPart": "BlogPosting",
-        },
-    ),
-
-    "BlogPosting": SchemaDefinition(
-        type="BlogPosting",
-        required={"headline", "url", "datePublished"},
-        optional={
-            "description",
-            "image",
-            "articleBody",
-            "author",
-            "publisher",
-            "keywords",
-            "articleSection",
-            "inLanguage",
-            "wordCount",
-            "isPartOf",
-            "dateModified",
-        },
-        nested={
-            "author": "Person",
-            "image": "ImageObject",
-            "publisher": "Organization",
-            "isPartOf": "Blog",
-        },
-    ),
-
-    "PropertyValue": SchemaDefinition(
-        type="PropertyValue",
-        required={"name", "value"},
-        optional=set(),
-    ),
-
-    "JobPosting": SchemaDefinition(
-        type="JobPosting",
-        required={
-            "title", "datePosted", "description",
-            "hiringOrganization", "jobLocation",
-        },
-        optional={
-            "employmentType", "validThrough", "baseSalary",
-            "jobLocationType", "applicantLocationRequirements",
-            "incentiveCompensation", "industry", "workHours",
-            "educationRequirements", "experienceRequirements",
-            "skills", "responsibilities", "jobBenefits",
-            "url", "identifier", "directApply",
-        },
-        allow_multiple={"employmentType"},
-        nested={
-            "hiringOrganization": "Organization",
-            "jobLocation": "Place",
-            "baseSalary": "MonetaryAmount",
-            "identifier": "PropertyValue",
-            "applicantLocationRequirements": "Country",
-        },
-    ),
-
-    "QAPage": SchemaDefinition(
-        type="QAPage",
-        required={"mainEntity"},
-        optional={"name", "description", "url"},
-        nested={"mainEntity": "Question"},
-    ),
-
-    "Question": SchemaDefinition(
-        type="Question",
-        required={"name", "text", "answerCount", "author"},
-        optional={
-            "upvoteCount", "datePublished", "url", "acceptedAnswer",
-            "suggestedAnswer", "dateModified", "image", "video",
-        },
-        allow_multiple={"suggestedAnswer"},
-        nested={
-            "image": "ImageObject",
-            "video": "VideoObject",
-            "author": "Person",
-            "acceptedAnswer": "Answer",
-            "suggestedAnswer": "Answer",
-        },
-    ),
-
-    "VideoObject": SchemaDefinition(
-        type="VideoObject",
-        required={"name", "thumbnailUrl", "uploadDate"},
-        optional={
-            "contentUrl", "duration", "embedUrl", "expires", "hasPart",
-            "ineligibleRegion", "interactionStatistic", "publication",
-            "regionsAllowed",
-        },
-    ),
-
-    "Answer": SchemaDefinition(
-        type="Answer",
-        required={"text", "datePublished", "author", "url"},
-        optional={"upvoteCount"},
-        nested={"author": "Person"},
+        optional={"name", "description", "lastReviewed"},
     ),
 
     "WebSite": SchemaDefinition(
@@ -394,6 +204,20 @@ SCHEMA_REGISTRY: dict[str, SchemaDefinition] = {
         optional=set(),
     ),
 
+    "BreadcrumbList": SchemaDefinition(
+        type="BreadcrumbList",
+        required={"itemListElement"},
+        optional=set(),
+        allow_multiple={"itemListElement"},
+        nested={"itemListElement": "ListItem"},
+    ),
+
+    "ListItem": SchemaDefinition(
+        type="ListItem",
+        required={"position", "name"},
+        optional={"item"},
+    ),
+
     "ItemList": SchemaDefinition(
         type="ItemList",
         required={"itemListElement"},
@@ -403,15 +227,37 @@ SCHEMA_REGISTRY: dict[str, SchemaDefinition] = {
             "itemListElement": "ListItem",
         },
     ),
+
+    "CollectionPage": SchemaDefinition(
+        type="CollectionPage",
+        required=set(),
+        optional={"name", "description", "hasPart", "about", "url"},
+        allow_multiple={"hasPart"},
+        nested={
+            "hasPart": ["WebPage"],
+            "about": "Thing",
+        },
+    ),
+
+    # Video
+    "VideoObject": SchemaDefinition(
+        type="VideoObject",
+        required={"name", "thumbnailUrl", "uploadDate"},
+        optional={
+            "contentUrl", "duration", "embedUrl", "expires", "hasPart",
+            "ineligibleRegion", "interactionStatistic", "publication",
+            "regionsAllowed",
+        },
+    ),
 }
 
 
-def register_schema(definition: SchemaDefinition) -> None:
+def register_schema(definition: SchemaDefinition | list[SchemaDefinition]) -> None:
     """
     Register a custom schema definition in the global registry.
 
     Args:
-        definition: The schema definition to register
+        definition: SchemaDefinition instance or list of instances to register
 
     Example:
         >>> custom = SchemaDefinition(
@@ -421,7 +267,11 @@ def register_schema(definition: SchemaDefinition) -> None:
         ... )
         >>> register_schema(custom)
     """
-    SCHEMA_REGISTRY[definition.type] = definition
+    if isinstance(definition, list):
+        for defn in definition:
+            SCHEMA_REGISTRY[defn.type] = defn
+    else:
+        SCHEMA_REGISTRY[definition.type] = definition
 
 
 def extend_schema(schema_type: str, *,
@@ -429,6 +279,7 @@ def extend_schema(schema_type: str, *,
                   add_optional: set[str] | None = None,
                   remove_optional: set[str] | None = None,
                   add_nested: dict[str, str | list[str]] | None = None,
+                  add_nested_types: dict[str, list[str]] | None = None,
                   add_allow_multiple: set[str] | None = None) -> None:
     """
     Extend an existing schema definition with additional properties.
@@ -438,16 +289,21 @@ def extend_schema(schema_type: str, *,
         add_required: Additional required properties to add
         add_optional: Additional optional properties to add
         remove_optional: Optional properties to remove
-        add_nested: Additional nested properties to add
+        add_nested: Additional nested properties to add (replaces existing)
+        add_nested_types: Additional types to add to existing nested arrays
         add_allow_multiple: Additional properties that allow multiple values
 
     Example:
+        >>> # Replace entire nested definition
         >>> extend_schema(
-        ...     "Product",
-        ...     add_required={"customField"},
-        ...     add_optional={"additionalInfo"},
-        ...     add_nested={"additionalInfo": "PropertyValue"},
-        ...     add_allow_multiple={"additionalInfo"}
+        ...     "CollectionPage",
+        ...     add_nested={"hasPart": ["WebPage", "BlogPosting"]}
+        ... )
+        >>>
+        >>> # Add to existing nested array
+        >>> extend_schema(
+        ...     "CollectionPage",
+        ...     add_nested_types={"hasPart": ["BlogPosting", "Article"]}
         ... )
     """
     if schema_type not in SCHEMA_REGISTRY:
@@ -468,6 +324,18 @@ def extend_schema(schema_type: str, *,
         new_optional -= remove_optional
     if add_nested:
         new_nested.update(add_nested)
+    if add_nested_types:
+        # Add types to existing nested arrays
+        for key, types_to_add in add_nested_types.items():
+            if key in new_nested:
+                existing = new_nested[key]
+                if isinstance(existing, list):
+                    # Merge with existing list (remove duplicates)
+                    new_nested[key] = list(set(existing) | set(types_to_add))
+                else:
+                    new_nested[key] = [existing] + types_to_add
+            else:
+                new_nested[key] = types_to_add
     if add_allow_multiple:
         new_allow_multiple.update(add_allow_multiple)
 
@@ -488,16 +356,6 @@ class SchemaBuilder:
     """
     Fluent builder for creating Schema.org JSON-LD structures.
 
-    Features:
-        - Type-safe property setting with validation (in test mode)
-        - Automatic snake_case to camelCase conversion
-        - Nested schema support with type checking
-        - Multiple value support for array properties
-        - Method chaining for clean API
-
-    Validation is only performed when:
-        - Odoo is running in test mode
-
     Example:
         >>> product = SchemaBuilder("Product")
         >>> product.set(name="Laptop", brand="TechCorp", sku="LAP-001")
@@ -511,6 +369,16 @@ class SchemaBuilder:
     __slots__ = ("_is_reference", "definition", "values")
 
     def __init__(self, schema_type: str, *, is_reference: bool = False):
+        """
+        Initialize a SchemaBuilder for the given schema type.
+
+        Args:
+            schema_type: The schema type to build
+            is_reference: Whether this is an @id reference (default: False)
+
+        Raises:
+            ValueError: If the schema type is unknown
+        """
         if schema_type not in SCHEMA_REGISTRY:
             raise ValueError(f"Unknown schema type: {schema_type}")
         self.definition = SCHEMA_REGISTRY[schema_type]
@@ -835,7 +703,7 @@ class SchemaRenderer:
             normalized = [
                 SchemaRenderer._normalize(v, validate=validate)
                 for v in value
-                if v not in (None, False)
+                if v is not None and v is not False
             ]
             if not normalized:
                 return None

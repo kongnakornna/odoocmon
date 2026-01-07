@@ -1,10 +1,37 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
 from odoo import api, fields, models, _
-from odoo.addons.website.structure_data_defination import SchemaBuilder
+from odoo.addons.website.structure_data_defination import register_schema, SchemaBuilder, SchemaDefinition
 from odoo.tools import mute_logger
 from odoo.tools.urls import urljoin as url_join
 from odoo.tools.translate import html_translate
+
+
+register_schema(
+    SchemaDefinition(
+        type="JobPosting",
+        required={
+            "title", "datePosted", "description",
+            "hiringOrganization", "jobLocation",
+        },
+        optional={
+            "employmentType", "validThrough", "baseSalary",
+            "jobLocationType", "applicantLocationRequirements",
+            "incentiveCompensation", "industry", "workHours",
+            "educationRequirements", "experienceRequirements",
+            "skills", "responsibilities", "jobBenefits",
+            "url", "identifier", "directApply",
+        },
+        allow_multiple={"employmentType"},
+        nested={
+            "hiringOrganization": "Organization",
+            "jobLocation": "Place",
+            "baseSalary": "MonetaryAmount",
+            "identifier": "PropertyValue",
+            "applicantLocationRequirements": "Country",
+        },
+    ),
+)
 
 
 class HrJob(models.Model):

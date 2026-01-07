@@ -5,11 +5,54 @@ from datetime import datetime
 import random
 
 from odoo import api, models, fields, _
-from odoo.addons.website.structure_data_defination import SchemaBuilder, create_breadcrumbs
+from odoo.addons.website.structure_data_defination import create_breadcrumbs, extend_schema, register_schema, SchemaBuilder, SchemaDefinition
 from odoo.addons.website.tools import text_from_html, truncate_text
 from odoo.tools.json import scriptsafe as json_scriptsafe
 from odoo.tools.translate import html_translate
 from odoo.tools import html_escape
+
+register_schema([
+    SchemaDefinition(
+        type="Blog",
+        required={"name", "url"},
+        optional={"description", "image", "publisher", "blogPost", "hasPart"},
+        allow_multiple={"blogPost", "hasPart"},
+        nested={
+            "publisher": "Organization",
+            "image": "ImageObject",
+            "blogPost": "BlogPosting",
+            "hasPart": "BlogPosting",
+        },
+    ),
+    SchemaDefinition(
+        type="BlogPosting",
+        required={"headline", "url", "datePublished"},
+        optional={
+            "description",
+            "image",
+            "articleBody",
+            "author",
+            "publisher",
+            "keywords",
+            "articleSection",
+            "inLanguage",
+            "wordCount",
+            "isPartOf",
+            "dateModified",
+        },
+        nested={
+            "author": "Person",
+            "image": "ImageObject",
+            "publisher": "Organization",
+            "isPartOf": "Blog",
+        },
+    ),
+])
+
+extend_schema(
+    "CollectionPage",
+    add_nested_types={"hasPart": ["BlogPosting"]},
+)
 
 
 class BlogBlog(models.Model):
@@ -230,7 +273,7 @@ class BlogPost(models.Model):
             )
 
             content_text = text_from_html(post.content, True) if post.content else None
-            article_body = truncate_text(content_text, 500)
+            article_body = truncate_text(content_text, 300)
             word_count = len(content_text.split()) if content_text else None
 
             blog_post = SchemaBuilder("BlogPosting").set(

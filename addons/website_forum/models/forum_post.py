@@ -5,13 +5,47 @@ import math
 import re
 from datetime import datetime
 
-from odoo.addons.website.structure_data_defination import SchemaBuilder
+from odoo.addons.website.structure_data_defination import register_schema, SchemaBuilder, SchemaDefinition
 from odoo import api, fields, models, tools, _
 from odoo.exceptions import UserError, ValidationError, AccessError
 from odoo.fields import Domain
 from odoo.tools import sql, SQL
 
 _logger = logging.getLogger(__name__)
+
+
+register_schema([
+    SchemaDefinition(
+        type="QAPage",
+        required={"mainEntity"},
+        optional={"name", "description", "url"},
+        nested={"mainEntity": "Question"},
+    ),
+
+    SchemaDefinition(
+        type="Question",
+        required={"name", "text", "answerCount", "author"},
+        optional={
+            "upvoteCount", "datePublished", "url", "acceptedAnswer",
+            "suggestedAnswer", "dateModified", "image", "video",
+        },
+        allow_multiple={"suggestedAnswer"},
+        nested={
+            "image": "ImageObject",
+            "video": "VideoObject",
+            "author": "Person",
+            "acceptedAnswer": "Answer",
+            "suggestedAnswer": "Answer",
+        },
+    ),
+
+    SchemaDefinition(
+        type="Answer",
+        required={"text", "datePublished", "author", "url"},
+        optional={"upvoteCount"},
+        nested={"author": "Person"},
+    ),
+])
 
 
 class ForumPost(models.Model):

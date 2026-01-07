@@ -13,7 +13,7 @@ from odoo.tools.sql import SQL, column_exists, create_column
 from odoo.tools.translate import html_translate
 
 from odoo.addons.website.models import ir_http
-from odoo.addons.website.structure_data_defination import SchemaBuilder
+from odoo.addons.website.structure_data_defination import extend_schema, SchemaBuilder, register_schema, SchemaDefinition
 from odoo.addons.website.tools import text_from_html
 from odoo.addons.website_sale.const import SHOP_PATH
 
@@ -21,6 +21,75 @@ from odoo.addons.website_sale.const import SHOP_PATH
 RARE_DELIMITER = '\u241E'
 
 _logger = logging.getLogger(__name__)
+
+register_schema([
+    SchemaDefinition(
+        type="Product",
+        required={"name"},
+        optional={
+            "description", "image", "sku", "gtin", "gtin13", "brand",
+            "offers", "category", "mpn", "review", "aggregateRating", "url",
+        },
+        allow_multiple={"offers", "review"},
+        nested={
+            "brand": "Organization",
+            "offers": "Offer",
+            "review": "Review",
+            "aggregateRating": "AggregateRating",
+        },
+    ),
+    SchemaDefinition(
+        type="Offer",
+        required={"price", "priceCurrency"},
+        optional={
+            "url", "itemCondition", "priceValidUntil", "seller",
+            "eligibleRegion", "validFrom", "sku", "availability",
+        },
+        nested={
+            "seller": "Organization",
+            "eligibleRegion": "Country",
+        },
+    ),
+    SchemaDefinition(
+        type="Review",
+        required={"author", "reviewBody", "reviewRating"},
+        optional={"datePublished", "publisher", "itemReviewed", "name"},
+        nested={
+            "author": "Person",
+            "publisher": "Organization",
+            "itemReviewed": "Product",
+            "reviewRating": "Rating",
+        },
+    ),
+    SchemaDefinition(
+        type="Rating",
+        required={"ratingValue"},
+        optional={"bestRating", "worstRating"},
+    ),
+    SchemaDefinition(
+        type="AggregateRating",
+        required={"ratingValue", "reviewCount"},
+        optional={"bestRating", "worstRating", "ratingCount"},
+    ),
+    SchemaDefinition(
+        type="ProductGroup",
+        required={"name"},
+        optional={
+            "description", "image", "brand", "hasVariant",
+            "url", "sku", "productGroupID", "variesBy",
+        },
+        allow_multiple={"hasVariant", "variesBy"},
+        nested={
+            "brand": "Organization",
+            "hasVariant": "Product",
+        },
+    ),
+])
+
+extend_schema(
+    "CollectionPage",
+    add_nested_types={"hasPart": ["Product"]},
+)
 
 
 def get_translated_field_gist_index(registry, column_name):
