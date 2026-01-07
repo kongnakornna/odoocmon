@@ -435,18 +435,10 @@ class AccountEdiCommon(models.AbstractModel):
         tree = file_data['xml_tree']
 
         # Not able to decode the move_type from the xml.
-        move_type, qty_factor = self._get_import_document_amount_sign(tree)
+        move_type, qty_factor = self._get_move_type_and_qty_factor(tree, invoice.journal_id)
         if not move_type:
             return
 
-        # Check for inconsistent move_type.
-        journal = invoice.journal_id
-        if journal.type == 'sale':
-            move_type = 'out_' + move_type
-        elif journal.type == 'purchase':
-            move_type = 'in_' + move_type
-        else:
-            return
         if not new and invoice.move_type != move_type:
             # with an email alias to create account_move, first the move is created (using alias_defaults, which
             # contains move_type = 'out_invoice') then the attachment is decoded, if it represents a credit note,
@@ -632,6 +624,18 @@ class AccountEdiCommon(models.AbstractModel):
 
             line_vals.append([name, quantity, price_unit, tax_ids])
         return record._get_line_vals_list(line_vals), logs
+
+    def _get_move_type_and_qty_factor(self, tree, journal):
+        move_type, qty_factor = self._get_import_document_amount_sign(tree)
+        if not move_type:
+            return None, None
+
+        # Check for inconsistent move_type.
+        if journal.type == 'sale':
+            move_type = 'out_' + move_type
+        elif journal.type == 'purchase':
+            move_type = 'in_' + move_type
+        return move_type, qty_factor
 
     def _import_currency(self, tree, xpath):
         logs = []
