@@ -21,13 +21,6 @@
 
     <template id="custom_state_header" inherit_id="payment.state_header">
 
-        <xpath expr="//div[@name='o_payment_status_alert']" position="before">
-            <h1 t-if=" tx.provider_id.sudo().code == 'custom' and tx.state == 'pending'"
-                class="mb-3">
-                Finalize your payment
-            </h1>
-        </xpath>
-
         <xpath expr="//div[@name='o_payment_status_alert']" position="inside">
             <t t-set="qr_code"
                t-value="tx.provider_id.sudo().qr_code and tx.company_id.sudo().partner_id.bank_ids[:1].build_qr_code_base64(tx.amount, tx._get_communication(), None, tx.currency_id, tx.partner_id)"
@@ -60,25 +53,6 @@
 
         <xpath expr="//div[@id='o_payment_status_icon']" position="attributes">
             <attribute name="t-if">tx.provider_id.sudo().code != 'custom'</attribute>
-        </xpath>
-
-        <xpath expr="//div[@id='o_payment_status_message']" position="replace">
-            <div t-if="tx.provider_id.sudo().code == 'custom'"
-                 id="o_payment_status_message"
-                 class="order-3 order-md-1 flex-grow-1"
-            >
-                <div class="card flex-grow-1">
-                    <div id="o_payment_status_message_details" class="card-body">
-                        <t>$0</t>
-                        <t t-if="tx._get_communication()">
-                            <hr class="w-100"/>
-                            <strong class="mt-auto">Communication: </strong>
-                            <span t-out="tx._get_communication()"/>
-                        </t>
-                    </div>
-                </div>
-            </div>
-            <t t-else="">$0</t>
         </xpath>
 
     </template>
