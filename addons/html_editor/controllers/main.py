@@ -1,3 +1,4 @@
+import binascii
 import contextlib
 import re
 import uuid

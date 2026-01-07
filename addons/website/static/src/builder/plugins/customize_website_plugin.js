@@ -78,7 +78,25 @@ export class CustomizeWebsitePlugin extends Plugin {
             }
         }),
         save_handlers: this.onSave.bind(this),
+        before_save_handlers: this.savePendingCssImages.bind(this),
     };
+
+    setup() {
+        // Some websites since 18.4 could have a base64 body backgrounds,
+        // this resolve them to an existing attachment URL.
+        this.normalizeBodyBackgroundImage();
+    }
+
+    async normalizeBodyBackgroundImage() {
+        const bodyImage = this.getWebsiteVariableValue("body-image");
+        if (!bodyImage?.startsWith("data:image/")) {
+            return;
+        }
+        await this.customizeWebsiteVariables({
+            "body-image-type": "'image'",
+            "body-image": `'${bodyImage}'`,
+        });
+    }
 
     async onSave() {
         if (this.viewsToEnableOnSave.size || this.viewsToDisableOnSave.size) {
@@ -112,6 +130,7 @@ export class CustomizeWebsitePlugin extends Plugin {
     pendingThemeRequests = [];
     variablesToCustomize = {};
     colorsToCustomize = {};
+    cssImagesToSave = new Map();
     resolves = {};
     getPendingThemeRequests() {
         return this.pendingThemeRequests;
@@ -148,6 +167,8 @@ export class CustomizeWebsitePlugin extends Plugin {
         clean = false,
         reloadBundles = true
     ) {
+        variables = variables || {};
+
         this.variablesToCustomize = Object.assign(this.variablesToCustomize, variables);
         if (!Object.keys(this.variablesToCustomize).length) {
             return;
@@ -157,10 +178,88 @@ export class CustomizeWebsitePlugin extends Plugin {
                 this.variablesToCustomize[variable] = nullValue;
             }
         }
+        this.trackCssImageVariables(this.variablesToCustomize);
         await this.debouncedSCSSVariablesCusto(nullValue);
         if (reloadBundles) {
             await this.reloadBundles();
         }
+    }
+    trackCssImageVariables(variables) {
+        for (const [variable, rawValue] of Object.entries(variables)) {
+            let value = rawValue;
+            let imageEl = null;
+            if (Array.isArray(rawValue) && rawValue.length === 2) {
+                [value, imageEl] = rawValue;
+                variables[variable] = value;
+            }
+            if (!this.isB64Image(value)) {
+                this.cssImagesToSave.delete(variable);
+                continue;
+            }
+            this.cssImagesToSave.set(variable, imageEl ? { value, imageEl } : value);
+        }
+    }
+    async savePendingCssImages() {
+        if (!this.cssImagesToSave.size) {
+            return;
+        }
+        const updates = {};
+        for (const [variable, storedValue] of this.cssImagesToSave.entries()) {
+            const value = storedValue?.value || storedValue;
+            const normalized = this.normalizeCssImageValue(value);
+            if (!normalized) {
+                continue;
+            }
+            const { imageData, mimetype } = normalized;
+            const imageEl = storedValue?.imageEl;
+            let newSrc;
+            if (imageEl?.dataset?.originalId) {
+                newSrc = await rpc(
+                    `/html_editor/modify_image/${encodeURIComponent(imageEl.dataset.originalId)}`,
+                    {
+                        data: imageData,
+                        mimetype,
+                    }
+                );
+            } else {
+                const attachment = await rpc("/html_editor/attachment/add_data", {
+                    name: null,
+                    data: imageData,
+                    is_image: true,
+                });
+                newSrc = attachment?.image_src;
+            }
+            if (newSrc) {
+                updates[variable] = `'${newSrc}'`;
+            }
+        }
+        this.cssImagesToSave.clear();
+        if (!Object.keys(updates).length) {
+            return;
+        }
+        await this.customizeWebsiteVariables(updates, undefined, false, false);
+        setBuilderCSSVariables(getHtmlStyle(this.document));
+    }
+    normalizeCssImageValue(value) {
+        if (!value) {
+            return;
+        }
+        let normalizedSrc = value;
+        if (normalizedSrc.startsWith("'") && normalizedSrc.endsWith("'")) {
+            normalizedSrc = normalizedSrc.substring(1, normalizedSrc.length - 1);
+        }
+        if (!normalizedSrc.startsWith("data:image/")) {
+            return;
+        }
+        const [header, imageData] = normalizedSrc.split("base64,");
+        if (!imageData) {
+            return;
+        }
+        const mimetype = header?.split(":")[1]?.split(";")[0];
+        return { mimetype, imageData };
+    }
+    isB64Image(value) {
+        return typeof value === "string" && value.toLowerCase().includes("data:image/");
     }
     debouncedSCSSVariablesCusto = debounce(async (nullValue) => {
         const variables = this.variablesToCustomize;
@@ -504,12 +603,17 @@ export class CustomizeBodyBgTypeAction extends BuilderAction {
                 "body-image": "",
             });
         } else {
-            const imageEl = historyImageSrc || (await getAction("replaceBgImage").load({ el }));
-            if (imageEl) {
-                imageSrc = imageEl.src;
+            let imageEl;
+            if (historyImageSrc) {
+                imageSrc = historyImageSrc;
+            } else {
+                imageEl = await getAction("replaceBgImage").load({ el });
+                imageSrc = imageEl?.src || "";
+            }
+            if (imageSrc) {
                 await this.dependencies.customizeWebsite.customizeWebsiteVariables({
                     "body-image-type": `'${value}'`,
-                    "body-image": `'${imageSrc}'`,
+                    "body-image": imageEl ? [`'${imageSrc}'`, imageEl] : `'${imageSrc}'`,
                 });
             } else {
                 imageSrc = NO_IMAGE_SELECTION;
