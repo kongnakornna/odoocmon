@@ -1878,7 +1878,16 @@ export class PosStore extends WithLazyGetterTrap {
             return this.sendOrderInPreparation(order, opts);
         }
 
-        const data = await this.data.call("pos.order", "get_preparation_change", [order.id]);
+        const data = await this.data.silentCall("pos.order", "get_preparation_change", [order.id]);
+
+        if (!data && this.fallbackPreparationDisplayPrinters?.length) {
+            return this.sendOrderInPreparation(order, opts);
+        }
+
+        if (!data) {
+            throw new ConnectionLostError();
+        }
+
         const rawchange = data.last_order_preparation_change || "{}";
         const lastChanges = JSON.parse(rawchange);
         const lastServerDate = DateTime.fromSQL(lastChanges.metadata?.serverDate).toUTC();
@@ -1955,7 +1964,7 @@ export class PosStore extends WithLazyGetterTrap {
         }
     }
     async sendOrderInPreparationUpdateLastChange(o, opts) {
-        if (this.data.network.offline) {
+        if (this.data.network.offline && !this.fallbackPreparationDisplayPrinters?.length) {
             this.data.network.warningTriggered = false;
             throw new ConnectionLostError();
         }
