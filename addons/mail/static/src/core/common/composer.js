@@ -595,6 +595,7 @@ export class Composer extends Component {
                 }
             }
         }
+        this.saveContent();
         const attachmentIds = this.props.composer.attachments.map((attachment) => attachment.id);
         let default_body = this.props.composer.composerHtml;
         if (isHtmlEmpty(default_body)) {
@@ -643,26 +644,22 @@ export class Composer extends Component {
             context: context,
         };
         const options = {
-            onClose: (args) => {
+            onClose: async (args) => {
                 // args === { dismiss: true } : click on 'X' or press escape
                 // args === { special: true } : click on 'discard'
-                const accidentalDiscard = args?.dismiss;
-                const isDiscard = accidentalDiscard || args?.special;
+                const isDiscard = args?.dismiss || args?.special;
                 // otherwise message is posted (args === [undefined])
                 if (!isDiscard && this.props.composer.thread.model === "mail.box") {
                     this.notifySendFromMailbox();
                 }
-                if (accidentalDiscard) {
-                    this.fullComposerBus.trigger("ACCIDENTAL_DISCARD", {
-                        onAccidentalDiscard: (isEmpty) => {
-                            if (!isEmpty) {
-                                this.saveContent();
-                                this.restoreContent();
-                            }
-                        },
-                    });
+                if (isDiscard) {
+                    this.saveContentFromFullComposer();
                 } else {
                     this.clear();
+                    this.props.composer.isFocused = false;
+                    if (this.props.onPostCallback) {
+                        this.props.onPostCallback();
+                    }
                 }
                 this.props.composer.replyToMessage = undefined;
                 this.onCloseFullComposerCallback(isDiscard);
@@ -966,6 +963,31 @@ export class Composer extends Component {
                 replyToMessageId: composer.replyToMessage?.id,
             });
         }
+    }
+
+    saveContentFromFullComposer() {
+        const composer = toRaw(this.props.composer);
+        this.fullComposerBus.trigger("SAVE_CONTENT", {
+            onSaveContent: ({ composerHtml, emailAddSignature, replyToMessageId }) => {
+                if (!isHtmlEmpty(composerHtml)) {
+                    composer.composerHtml = composerHtml;
+                    composer.emailAddSignature = emailAddSignature;
+                }
+                if (Number.isInteger(replyToMessageId)) {
+                    composer.replyToMessage = this.store["mail.message"].insert(replyToMessageId);
+                }
+                browser.localStorage.setItem(
+                    composer.localId,
+                    JSON.stringify({
+                        emailAddSignature,
+                        replyToMessageId,
+                        composerHtml: isMarkup(composerHtml)
+                            ? ["markup", composerHtml]
+                            : composerHtml,
+                    })
+                );
+            },
+        });
     }
 
     restoreContent() {
