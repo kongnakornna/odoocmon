@@ -15,6 +15,13 @@ import { MAIN_PLUGINS } from "../src/plugin_sets";
 import { setupEditor, testEditor } from "./_helpers/editor";
 import { getContent, setSelection } from "./_helpers/selection";
 import { insertText, tripleClick } from "./_helpers/user_actions";
+<<<<<<< e00b1a29f1c41e784594f080b741e8f7dac8540c
+||||||| 55f34fa471316406f4ace442cb962545fa47bca1
+import { callbacksForCursorUpdate } from "@html_editor/utils/selection";
+=======
+import { callbacksForCursorUpdate } from "@html_editor/utils/selection";
+import { withSequence } from "@html_editor/utils/resource";
+>>>>>>> 51fde169dc970c28b72170fcd076286632add038
 
 test("getEditableSelection should work, even if getSelection returns null", async () => {
     const { editor } = await setupEditor("<p>a[b]</p>");
@@ -1533,3 +1540,204 @@ test("should not autoscroll if selection is partially visible in viewport", asyn
     expect(scrollableElement.scrollTop).toBe(scrollTop);
     expect(isInViewPort(lastParagraph)).toBe(false);
 });
+<<<<<<< e00b1a29f1c41e784594f080b741e8f7dac8540c
+||||||| 55f34fa471316406f4ace442cb962545fa47bca1
+
+describe("Preserve selection", () => {
+    const isSameCursor = (cursor1, cursor2) => {
+        return (
+            cursor1.anchor.node === cursor2.anchor.node &&
+            cursor1.anchor.offset === cursor2.anchor.offset &&
+            cursor1.focus.node === cursor2.focus.node &&
+            cursor1.focus.offset === cursor2.focus.offset
+        );
+    };
+
+    test("Should properly sync cursors (1)", async () => {
+        const { editor, el } = await setupEditor(
+            `<p><span class="a">a</span><span class="b">b</span></p>`
+        );
+        const [span1, span2] = el.querySelectorAll("span");
+        setSelection({
+            anchorNode: span1,
+            anchorOffset: 0,
+            focusNode: span2,
+            focusOffset: 0,
+        });
+        const c1 = editor.shared.selection.preserveSelection();
+        const c2 = editor.shared.selection.preserveSelection();
+        c1.update(callbacksForCursorUpdate.remove(span1));
+        c2.update(callbacksForCursorUpdate.remove(span1));
+        span1.remove();
+        c1.restore();
+        c2.restore();
+        expect(isSameCursor(c1, c2)).toBe(true);
+    });
+
+    test("Should properly sync cursors (2)", async () => {
+        const { editor, el } = await setupEditor(
+            `<p><span class="a">a</span><span class="b">b</span></p>`
+        );
+        const [span1, span2] = el.querySelectorAll("span");
+        setSelection({
+            anchorNode: span1,
+            anchorOffset: 0,
+            focusNode: span2,
+            focusOffset: 0,
+        });
+        const c1 = editor.shared.selection.preserveSelection();
+        const c2 = editor.shared.selection.preserveSelection();
+        c1.update(callbacksForCursorUpdate.remove(span1));
+        span1.remove();
+        c1.restore();
+        expect(isSameCursor(c1, c2)).toBe(true);
+    });
+
+    test("Should properly sync cursors (3)", async () => {
+        const { editor, el } = await setupEditor(
+            `<p><span class="a">a</span><span class="b">b</span></p>`
+        );
+        const [span1, span2] = el.querySelectorAll("span");
+        setSelection({
+            anchorNode: span1,
+            anchorOffset: 0,
+            focusNode: span2,
+            focusOffset: 0,
+        });
+        const c1 = editor.shared.selection.preserveSelection();
+        const c2 = editor.shared.selection.preserveSelection();
+        c1.update(callbacksForCursorUpdate.remove(span1));
+        span1.remove();
+        c2.restore();
+        expect(isSameCursor(c1, c2)).toBe(true);
+    });
+
+    test("Should properly sync cursors (4)", async () => {
+        const { editor, el } = await setupEditor(
+            `<p><span class="a">a</span><span class="b">b</span></p>`
+        );
+        const [span1, span2] = el.querySelectorAll("span");
+        setSelection({
+            anchorNode: span1,
+            anchorOffset: 0,
+            focusNode: span2,
+            focusOffset: 0,
+        });
+        const c1 = editor.shared.selection.preserveSelection();
+        const c2 = editor.shared.selection.preserveSelection();
+        c2.update(callbacksForCursorUpdate.remove(span1));
+        span1.remove();
+        c1.restore();
+        expect(isSameCursor(c1, c2)).toBe(true);
+    });
+});
+=======
+
+describe("Preserve selection", () => {
+    const isSameCursor = (cursor1, cursor2) => {
+        return (
+            cursor1.anchor.node === cursor2.anchor.node &&
+            cursor1.anchor.offset === cursor2.anchor.offset &&
+            cursor1.focus.node === cursor2.focus.node &&
+            cursor1.focus.offset === cursor2.focus.offset
+        );
+    };
+
+    test("Should properly sync cursors (1)", async () => {
+        const { editor, el } = await setupEditor(
+            `<p><span class="a">a</span><span class="b">b</span></p>`
+        );
+        const [span1, span2] = el.querySelectorAll("span");
+        setSelection({
+            anchorNode: span1,
+            anchorOffset: 0,
+            focusNode: span2,
+            focusOffset: 0,
+        });
+        const c1 = editor.shared.selection.preserveSelection();
+        const c2 = editor.shared.selection.preserveSelection();
+        c1.update(callbacksForCursorUpdate.remove(span1));
+        c2.update(callbacksForCursorUpdate.remove(span1));
+        span1.remove();
+        c1.restore();
+        c2.restore();
+        expect(isSameCursor(c1, c2)).toBe(true);
+    });
+
+    test("Should properly sync cursors (2)", async () => {
+        const { editor, el } = await setupEditor(
+            `<p><span class="a">a</span><span class="b">b</span></p>`
+        );
+        const [span1, span2] = el.querySelectorAll("span");
+        setSelection({
+            anchorNode: span1,
+            anchorOffset: 0,
+            focusNode: span2,
+            focusOffset: 0,
+        });
+        const c1 = editor.shared.selection.preserveSelection();
+        const c2 = editor.shared.selection.preserveSelection();
+        c1.update(callbacksForCursorUpdate.remove(span1));
+        span1.remove();
+        c1.restore();
+        expect(isSameCursor(c1, c2)).toBe(true);
+    });
+
+    test("Should properly sync cursors (3)", async () => {
+        const { editor, el } = await setupEditor(
+            `<p><span class="a">a</span><span class="b">b</span></p>`
+        );
+        const [span1, span2] = el.querySelectorAll("span");
+        setSelection({
+            anchorNode: span1,
+            anchorOffset: 0,
+            focusNode: span2,
+            focusOffset: 0,
+        });
+        const c1 = editor.shared.selection.preserveSelection();
+        const c2 = editor.shared.selection.preserveSelection();
+        c1.update(callbacksForCursorUpdate.remove(span1));
+        span1.remove();
+        c2.restore();
+        expect(isSameCursor(c1, c2)).toBe(true);
+    });
+
+    test("Should properly sync cursors (4)", async () => {
+        const { editor, el } = await setupEditor(
+            `<p><span class="a">a</span><span class="b">b</span></p>`
+        );
+        const [span1, span2] = el.querySelectorAll("span");
+        setSelection({
+            anchorNode: span1,
+            anchorOffset: 0,
+            focusNode: span2,
+            focusOffset: 0,
+        });
+        const c1 = editor.shared.selection.preserveSelection();
+        const c2 = editor.shared.selection.preserveSelection();
+        c2.update(callbacksForCursorUpdate.remove(span1));
+        span1.remove();
+        c1.restore();
+        expect(isSameCursor(c1, c2)).toBe(true);
+    });
+});
+
+describe("crash fixes", () => {
+    test("Should survive disconnected anchor", async () => {
+        class TestPlugin extends Plugin {
+            static id = "test";
+            resources = {
+                selectionchange_handlers: withSequence(-1, (selectionData) => {
+                    const { anchorNode } = selectionData.editableSelection;
+                    anchorNode.parentElement.remove();
+                }),
+            };
+        }
+
+        const { el } = await setupEditor("<p>x<span>a[]</span></p>", {
+            config: { Plugins: [...MAIN_PLUGINS, TestPlugin] },
+        });
+        expect(getContent(el)).toBe("<p>x[]</p>");
+    });
+});
+>>>>>>> 51fde169dc970c28b72170fcd076286632add038
