@@ -381,6 +381,37 @@ class SurveyUser_Input(models.Model):
             'value_char_box': comment,
         }
 
+    def _save_uploaded_files(self, question, answers, overwrite_existing=True):
+        self.ensure_one()
+        if not answers:
+            return
+
+        old_answers = self.env['survey.user_input.line'].search([
+            ('user_input_id', '=', self.id),
+            ('question_id', '=', question.id)
+        ])
+        if old_answers and not overwrite_existing:
+            raise UserError(_("This answer cannot be overwritten."))
+
+        # normalize to list
+        attachment_ids = answers if isinstance(answers, list) else [answers]
+
+        # existing attachments already linked to this input
+        current_attachment_ids = self.env['ir.attachment'].search([
+            ('res_model', '=', 'survey.user_input'),
+            ('res_id', '=', self.id)
+        ]).ids
+
+        to_delete = set(current_attachment_ids) - set(attachment_ids)
+        if to_delete:
+            self.env['ir.attachment'].sudo().browse(list(to_delete)).unlink()
+
+        if attachment_ids:
+            self.env['ir.attachment'].sudo().browse(attachment_ids).write({
+                'res_model': 'survey.user_input',
+                'res_id': self.id,
+            })
+
     # ------------------------------------------------------------
     # STATISTICS / RESULTS
     # ------------------------------------------------------------

@@ -48,6 +48,19 @@ export class SurveyForm extends Interaction {
         ".o_survey_breadcrumb_container": {
             "t-att-class": () => ({ "d-none": !this.showBreadcrumb }),
         },
+        ".o_survey_upload_area": {
+            "t-on-dragenter": this.onDragEnter,
+            "t-on-dragover": this.onDragOver,
+            "t-on-drop": this.onFileDrop,
+            "t-on-click": this.onUploadAreaClick,
+            "t-on-dragleave": this.onDragLeave,
+        },
+        ".o_survey_uploaded_file_remove": {
+            "t-on-click": this.onRemoveUploadedFile,
+        },
+        "#fileInput": {
+            "t-on-change": this.onFileInputChange,
+        },
         _background: {
             "t-att-class": () => ({ o_survey_background_transition: this.background.transition }),
             "t-att-style": () => {
@@ -94,6 +107,7 @@ export class SurveyForm extends Interaction {
             image: "",
             shouldUpdate: false,
         };
+        this._fileMetaByQuestion = {};
 
         // NOTE: the following few lines are only there to solve a bug where when
         // the user changes the language of the survey and the page is reloaded,
@@ -349,6 +363,135 @@ export class SurveyForm extends Interaction {
         }
     }
 
+    onDragEnter(ev) {
+        ev.preventDefault();
+        const areaEl = ev.currentTarget;
+        areaEl.classList.add("drag-mode", "drag-over");
+    }
+
+    onDragOver(ev) {
+        ev.preventDefault();
+    }
+
+    _addFilesToQuestion(questionId, files) {
+        if (!this._fileMetaByQuestion[questionId]) {
+            this._fileMetaByQuestion[questionId] = [];
+        }
+
+        const fileMeta = this._fileMetaByQuestion[questionId];
+
+        files.forEach(file => {
+            if (!fileMeta.some(m => m.file === file)) {
+                fileMeta.push({
+                    file,
+                    uploadedId: null,
+                });
+            }
+        });
+    }
+
+    _syncFileInputAndPreview(questionId) {
+        const container = this.el.querySelector(
+            `.o_survey_upload_container[name="${questionId}"]`
+        );
+        if (!container) return;
+
+        const inputEl = container.querySelector(".o_survey_file_input");
+        if (!inputEl) return;
+
+        const fileMeta = this._fileMetaByQuestion[questionId];
+        if (!fileMeta) return;
+
+        const dt = new DataTransfer();
+        fileMeta.forEach(m => dt.items.add(m.file));
+        inputEl.files = dt.files;
+
+        const preview = container.querySelector(".o_survey_uploaded_files");
+        if (!preview) return;
+
+        preview.innerHTML = "";
+        fileMeta.forEach((meta, idx) => {
+            const item = document.createElement("div");
+            item.className = "o_survey_uploaded_file_item";
+            item.dataset.index = idx;
+
+            const info = document.createElement("div");
+            info.className = "o_survey_uploaded_file_info";
+
+            const icon = document.createElement("i");
+            icon.className = "fa fa-file-o o_survey_uploaded_file_icon";
+
+            const name = document.createElement("span");
+            name.className = "o_survey_uploaded_file_name";
+            name.textContent = meta.file.name;
+
+            const remove = document.createElement("i");
+            remove.className = "fa fa-times o_survey_uploaded_file_remove";
+            remove.title = "Remove";
+
+            info.append(icon, name);
+            item.append(info, remove);
+            preview.append(item);
+        });
+    }
+
+    onFileInputChange(ev) {
+        const inputEl = ev.currentTarget;
+        const questionId = Number(inputEl.name);
+        const newFiles = Array.from(inputEl.files || []);
+
+        this._addFilesToQuestion(questionId, newFiles);
+        this._syncFileInputAndPreview(questionId);
+    }
+
+    onFileDrop(ev) {
+        ev.preventDefault();
+
+        const areaEl = ev.currentTarget;
+        areaEl.classList.remove("drag-over", "drag-mode");
+
+        const container = areaEl.closest(".o_survey_upload_container");
+        if (!container) return;
+
+        const inputEl = container.querySelector(".o_survey_file_input");
+        if (!inputEl) return;
+
+        const questionId = Number(container.getAttribute("name"));
+        const newFiles = Array.from(ev.dataTransfer.files || []);
+
+        this._addFilesToQuestion(questionId, newFiles);
+        this._syncFileInputAndPreview(questionId);
+    }
+
+    onRemoveUploadedFile(ev) {
+        ev.preventDefault();
+
+        const row = ev.currentTarget.closest(".o_survey_uploaded_file_item");
+        if (!row) return;
+
+        const container = row.closest(".o_survey_upload_container");
+        if (!container) return;
+
+        const questionId = Number(container.getAttribute("name"));
+        const removeIndex = Number(row.dataset.index);
+
+        const fileMeta = this._fileMetaByQuestion[questionId];
+        if (!fileMeta) return;
+
+        fileMeta.splice(removeIndex, 1);
+
+        this._syncFileInputAndPreview(questionId);
+    }
+
+    onUploadAreaClick(ev) {
+        ev.currentTarget.querySelector("#fileInput").click();
+    }
+
+    onDragLeave(ev) {
+        const areaEl = ev.currentTarget;
+        areaEl.classList.remove("drag-over", "drag-mode");
+    }
+
     replaceContent(content, locationEl) {
         const parser = new DOMParser();
         const contentEls = parser.parseFromString(content, "text/html").body.children;
@@ -564,7 +707,7 @@ export class SurveyForm extends Interaction {
                     return;
                 }
             }
-            this.prepareSubmitValues(formData, params);
+            await this.prepareSubmitValues(formData, params);
         }
 
         if (this.options.sessionInProgress) {
@@ -661,6 +804,14 @@ export class SurveyForm extends Interaction {
         }
         const formContentEl = this.el.querySelector(".o_survey_form_content");
         this.replaceContent(result.survey_content, formContentEl);
+
+        // Rebuild files for ALL upload questions on the page
+        const containers = this.el.querySelectorAll(".o_survey_upload_container");
+
+        containers.forEach(container => {
+            const questionId = Number(container.getAttribute("name"));
+            this._syncFileInputAndPreview(questionId);
+        });
 
         if (result.survey_progress && this.surveyProgressEl) {
             this.replaceContent(result.survey_progress, this.surveyProgressEl);
@@ -885,7 +1036,7 @@ export class SurveyForm extends Interaction {
      * @param {FormData} formData
      * @param {Object} params
      */
-    prepareSubmitValues(formData, params) {
+    async prepareSubmitValues(formData, params) {
         for (const [key, value] of formData) {
             if (["csrf_token", "page_id", "question_id", "token"].includes(key)) {
                 params[key] = value;
@@ -920,8 +1071,48 @@ export class SurveyForm extends Interaction {
                 case "matrix":
                     params = this.prepareSubmitAnswersMatrix(params, el);
                     break;
+                case "upload_file": {
+                    const questionId = el.name;
+                    await this.uploadFiles(questionId);
+                    params[el.name] = Object.values(this._fileMetaByQuestion)
+                        .flat()
+                        .filter(m => m.uploadedId != null)
+                        .map(m => m.uploadedId);
+                    break;
+                }
             }
         }
+    }
+
+    async uploadFiles(questionId) {
+        const fileMeta = this._fileMetaByQuestion[questionId];
+        if (!fileMeta) return;
+
+        const toUpload = fileMeta.filter(m => m.uploadedId == null);
+        if (!toUpload.length) return;
+
+        const formData = new FormData();
+        toUpload.forEach(m => formData.append("files", m.file));
+        formData.append("csrf_token", odoo.csrf_token);
+
+        const res = await fetch("/survey/upload_files", {
+            method: "POST",
+            body: formData,
+        });
+        if (!res.ok) throw new Error("File upload failed");
+
+        const result = await res.json(); // { attachments: [{ id, name }] }
+
+        if (result.attachments.length !== toUpload.length) {
+            throw new Error("Upload count mismatch");
+        }
+
+        result.attachments.forEach((info, idx) => {
+            if (info.name !== toUpload[idx].file.name) {
+                throw new Error("Upload order mismatch");
+            }
+            toUpload[idx].uploadedId = info.id;
+        });
     }
 
     /**

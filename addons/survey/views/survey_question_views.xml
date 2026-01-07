@@ -35,6 +35,7 @@
                                 'datetime': 'fa-calendar',
                                 'time': 'fa-clock-o',
                                 'matrix': 'fa-th',    
+                                'upload_file': 'fa-upload',
                             }}"/>
                     </div>
                     <div class="oe_title">
@@ -61,7 +62,7 @@
                         <field name="random_questions_count"/>
                     </group>
                     <notebook>
-                        <page string="Answers" name="answers" invisible="is_page or question_type == 'text_box' or scoring_type == 'no_scoring' and question_type in ['numerical_box', 'date', 'datetime']">
+                        <page string="Answers" name="answers" invisible="is_page or question_type in ['text_box', 'upload_file'] or scoring_type == 'no_scoring' and question_type in ['numerical_box', 'date', 'datetime']">
                             <group>
                                 <group invisible="question_type != 'scale'">
                                     <label for="scale_min" string="Scale Range"/>

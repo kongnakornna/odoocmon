@@ -1,5 +1,6 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
+import base64
 import json
 import logging
 import werkzeug
@@ -560,7 +561,10 @@ class Survey(http.Controller):
             answer, comment = self._extract_comment_from_answers(question, post.get(str(question.id)))
             errors.update(question.validate_question(answer, comment))
             if not errors.get(question.id):
-                answer_sudo._save_lines(question, answer, comment, overwrite_existing=survey_sudo.users_can_go_back or question.save_as_nickname or question.save_as_email)
+                if question.question_type != 'upload_file':
+                    answer_sudo._save_lines(question, answer, comment, overwrite_existing=survey_sudo.users_can_go_back or question.save_as_nickname or question.save_as_email)
+                else:
+                    answer_sudo._save_uploaded_files(question, answer, overwrite_existing=survey_sudo.users_can_go_back)
 
         if errors and not (answer_sudo.survey_time_limit_reached or answer_sudo.question_time_limit_reached):
             return {}, {'error': 'validation', 'fields': errors}
@@ -649,6 +653,31 @@ class Survey(http.Controller):
                 if len(answers_no_comment) == 1:
                     answers_no_comment = answers_no_comment[0]
         return answers_no_comment, comment
+
+    @http.route('/survey/upload_files', type='http', auth='public', website=True, sitemap=False)
+    def survey_upload_files(self, **post):
+        # Extract files from request
+        files = request.httprequest.files.getlist("files")
+
+        if not files:
+            return request.make_json_response({"error": "No files received"}, status=400)
+
+        attachments = []
+
+        for file in files:
+            data = file.read()
+
+            attachment = request.env['ir.attachment'].sudo().create({
+                'name': file.filename,
+                'datas': base64.b64encode(data),
+                'mimetype': file.content_type,
+            })
+
+            attachments.append({'id': attachment.id, 'name': attachment.name})
+
+        return request.make_json_response({
+            "attachments": attachments,
+        })
 
     # ------------------------------------------------------------
     # COMPLETED SURVEY ROUTES
