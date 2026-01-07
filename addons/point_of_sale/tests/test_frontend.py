@@ -3538,6 +3538,12 @@ class TestUi(TestPointOfSaleHttpCommon):
         self.monitor_stand.tracking = 'lot'
         self.start_tour("/pos/ui?config_id=%d" % self.main_pos_config.id, 'test_lot_tracking_without_lot_creation', login="pos_user")
 
+    def test_pos_snooze(self):
+        """Test that the available switch is on for available products
+        and off for snoozed products. """
+        self.main_pos_config.with_user(self.pos_user).open_ui()
+        self.start_pos_tour('test_pos_snooze')
+
 
 # This class just runs the same tests as above but with mobile emulation
 class MobileTestUi(TestUi):
