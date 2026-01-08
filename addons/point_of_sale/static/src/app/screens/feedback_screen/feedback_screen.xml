@@ -8,6 +8,9 @@
                     <PriceFormatter price="this.env.utils.formatCurrency(this.currentOrder.totalDue, false)"/>
                 </div>
             </div>
+            <div t-if="willInvoiceDownload" class="d-flex align-items-center justify-content-around">
+                The invoice PDF will be downloaded automatically once it's ready
+            </div>
             <div t-if="!ui.isSmall" class="desktop-format w-75 d-flex gap-3 flex-row align-items-center justify-content-around p-2">
                 <button t-if="canPrintReceipt" t-att-disabled="state.loading || currentOrder.state == 'draft'" class="print-ticket-button button btn btn-secondary btn-lg lh-lg text-truncate flex-basis-25 py-3 rounded-3" t-on-click.stop="() => this.clickPrint()"><i class="fa fa-print" role="img" aria-label="Print" title="Print"></i> Print</button>
                 <button t-if="canSendReceipt" t-att-disabled="state.loading || currentOrder.state == 'draft'" class="send-receipt button btn btn-secondary btn-lg lh-lg text-truncate flex-basis-25 py-3 rounded-3" t-on-click.stop="() => this.clickSend()"><i class="fa fa-paper-plane" role="img" aria-label="Send" title="Send"></i> Send Receipt</button>

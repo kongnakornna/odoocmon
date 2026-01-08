@@ -82,6 +82,14 @@ export class FeedbackScreen extends Component {
         return this.pos.models["pos.order"].getBy("uuid", this.props.orderUuid);
     }
 
+    get willInvoiceDownload() {
+        return (
+            this.pos.shouldDownloadInvoice(this.currentOrder) &&
+            this.currentOrder.to_invoice &&
+            !this.currentOrder.account_move
+        );
+    }
+
     onClick(buttonClicked = false) {
         if (!this.isAutoSkip || buttonClicked) {
             if (this.state.loading) {

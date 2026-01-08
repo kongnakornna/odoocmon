@@ -258,6 +258,9 @@
                                 <setting id="pos-avatax" help="Use automatic taxes mapping with Avatax">
                                     <field name="pos_module_pos_avatax" />
                                 </setting>
+                                <setting id="pos-download-invoice" help="The invoice will be downloaded on your device everytime you invoice an order">
+                                    <field name="pos_download_invoice" />
+                                </setting>
                             </block>
 
                             <block title="Pricing" id="pos_pricing_section">

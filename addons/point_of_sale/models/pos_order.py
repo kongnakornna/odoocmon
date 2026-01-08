@@ -147,7 +147,14 @@ class PosOrder(models.Model):
 
     def _generate_order_invoice(self):
         if self.to_invoice and self.state == 'paid' and self.config_id.invoice_journal_id:
-            self._generate_pos_order_invoice()
+            if tools.config['test_enable']:
+                # Tests cannot wait for cron execution; run invoicing synchronously
+                # to keep test execution deterministic.
+                self._generate_pos_order_invoice()
+            else:
+                # Use cron in normal runtime to process invoicing asynchronously.
+                cron = self.env.ref('point_of_sale.cron_generate_pos_order_invoice')
+                cron._trigger()
         elif not self.config_id.invoice_journal_id:
             _logger.warning('Trying to create an invoice without any journal configured')
             raise UserError(_('No invoice journal configured for this POS session.'))
@@ -384,8 +391,28 @@ class PosOrder(models.Model):
         help="List of account moves created when this POS order was reversed and invoiced after session close."
     )
     source = fields.Selection(string="Origin", selection=[('pos', 'Point of Sale')], default='pos')
+    pos_device_identifier = fields.Integer(string="POS Device Identifier", default=0)
 
     _unique_uuid = models.Constraint('unique (uuid)', 'An order with this uuid already exists')
+
+    def _run_pos_order_invoice_cron(self):
+        """Generate invoices for eligible paid POS orders and notify devices if PDF download is enabled."""
+        orders = self.search([
+            ('to_invoice', '=', True),
+            ('state', '=', 'paid'),
+            ('account_move', '=', False),
+        ])
+        for order in orders:
+            order._generate_pos_order_invoice()
+            if order.config_id.download_invoice and order.account_move and order.pos_device_identifier:
+                order.config_id._notify(
+                    'DOWNLOAD_INVOICE_PDF',
+                    {
+                        'order_id': order.id,
+                        'account_move_id': order.account_move.id,
+                        'device_identifier': order.pos_device_identifier,
+                    },
+                )
 
     def get_preparation_change(self):
         self.ensure_one()
