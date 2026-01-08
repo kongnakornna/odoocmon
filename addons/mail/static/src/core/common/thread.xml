@@ -13,6 +13,14 @@
                     <t t-elif="showStartMessage" t-call="mail.Thread.startMessage"/>
                 </t>
                 <span t-else="" class="pt-1" t-ref="load-newer"/>
+                <t t-if="env.inMeetingChat and props.thread.channel?.pinnedMessages and props.thread.channel.pinnedMessages.length > 0">
+                    <div class="o-mail-DateSection d-flex align-items-center w-100 fw-bold z-1 pt-2 px-2">
+                        <hr class="o-discuss-separator flex-grow-1"/>
+                        <span class="px-2 smaller text-muted opacity-50" t-esc="pinnedMessagesTitle"/>
+                        <hr class="o-discuss-separator flex-grow-1"/>
+                    </div>
+                    <MessageCardList messages="props.thread.channel.pinnedMessages" thread="props.thread" mode="'pin'" showEmpty="false"/>
+                </t>
                 <t t-set="messages" t-value="orderedMessages"/>
                 <t t-foreach="messages" t-as="msg" t-key="msg.id">
                     <t t-set="prevMsg" t-value="messages[msg_index -1]"/>

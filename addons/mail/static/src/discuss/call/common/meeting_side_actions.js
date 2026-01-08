@@ -22,28 +22,11 @@ export class MeetingSideActions extends Component {
     }
 
     computeActions() {
-        const quickThreadActionIds = ["invite-people", "meeting-chat"];
+        const quickThreadActionIds = ["member-list", "meeting-chat"];
         const threadActions = this.props.threadActions;
-        const { quick, other, group } = threadActions.partition;
-        const partitionedActions = {
-            quick: quick.filter((action) => !quickThreadActionIds.includes(action.id)),
-            other: other.filter((action) => !quickThreadActionIds.includes(action.id)),
-            group: group
-                .map((group) => group.filter((action) => !quickThreadActionIds.includes(action.id)))
-                .filter((g) => g.length > 0),
-        };
-        const actions = threadActions.actions.filter((action) =>
+
+        this.actions = threadActions.actions.filter((action) =>
             quickThreadActionIds.includes(action.id)
         );
-        actions.push(
-            threadActions.more({
-                actions: [
-                    partitionedActions.quick,
-                    partitionedActions.other,
-                    ...partitionedActions.group,
-                ],
-            })
-        );
-        this.actions = actions;
     }
 }
