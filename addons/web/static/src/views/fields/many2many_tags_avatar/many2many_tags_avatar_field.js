@@ -8,6 +8,22 @@ import {
 import { TagsList } from "@web/core/tags_list/tags_list";
 import { imageUrl } from "@web/core/utils/urls";
 
+/**
+ * Cleans '__formatted_display_name' by removing '--' and returns it as a JSON string for tooltip.
+ *
+ * @param {Data} data
+ * @returns {string}
+ */
+export function getTooltipDataDisplayName(data) {
+    const formattedDisplayName = data?.record?.__formatted_display_name;
+    const label = formattedDisplayName
+        ? formattedDisplayName.replace(/--/g, "")
+        : data?.record?.display_name || "";
+    return JSON.stringify({
+        DisplayName: label,
+    });
+}
+
 export class Many2ManyTagsAvatarField extends Many2ManyTagsField {
     static template = "web.Many2ManyTagsAvatarField";
     static optionTemplate = "web.Many2ManyTagsAvatarField.option";
@@ -79,6 +95,10 @@ export class Many2ManyTagsAvatarFieldPopover extends Many2ManyTagsAvatarField {
     get tags() {
         return super.tags.reverse();
     }
+
+    get tooltipDataDisplayName() {
+        return getTooltipDataDisplayName(this.autoCompleteItemScope);
+    }
 }
 
 export const many2ManyTagsAvatarFieldPopover = {
@@ -86,6 +106,11 @@ export const many2ManyTagsAvatarFieldPopover = {
     component: Many2ManyTagsAvatarFieldPopover,
 };
 registry.category("fields").add("many2many_tags_avatar_popover", many2ManyTagsAvatarFieldPopover);
+
+export class KanbanMany2ManyTagsAvatarFieldPopover extends Many2ManyTagsAvatarFieldPopover {
+    static template = "web.KanbanMany2ManyTagsAvatarFieldPopover";
+    static optionTemplate = "web.KanbanMany2ManyTagsAvatarFieldPopover.option";
+}
 
 export class KanbanMany2ManyTagsAvatarFieldTagsList extends TagsList {
     static template = "web.KanbanMany2ManyTagsAvatarFieldTagsList";
@@ -97,7 +122,7 @@ export class KanbanMany2ManyTagsAvatarFieldTagsList extends TagsList {
     };
     setup() {
         super.setup();
-        this.popover = usePopover(Many2ManyTagsAvatarFieldPopover, {
+        this.popover = usePopover(KanbanMany2ManyTagsAvatarFieldPopover, {
             popoverClass: "o_m2m_tags_avatar_field_popover",
             closeOnClickAway: (target) => !target.closest(".modal"),
         });
