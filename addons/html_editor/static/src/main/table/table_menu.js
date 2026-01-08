@@ -1,7 +1,8 @@
-import { Component } from "@odoo/owl";
+import { Component, onMounted, useEffect, useRef } from "@odoo/owl";
 import { Dropdown } from "@web/core/dropdown/dropdown";
 import { DropdownItem } from "@web/core/dropdown/dropdown_item";
 import { _t } from "@web/core/l10n/translation";
+import { useDebounced } from "@web/core/utils/timing";
 
 export class TableMenu extends Component {
     static template = "html_editor.TableMenu";
@@ -14,7 +15,7 @@ export class TableMenu extends Component {
         addRow: Function,
         removeRow: Function,
         resetTableSize: Function,
-        overlay: Object,
+        close: Function,
         dropdownState: Object,
         target: { validate: (el) => el.nodeType === Node.ELEMENT_NODE },
         direction: { type: String, optional: true },
@@ -23,15 +24,28 @@ export class TableMenu extends Component {
     static components = { Dropdown, DropdownItem };
 
     setup() {
-        if (this.props.type === "column") {
-            this.isFirst = this.props.target.cellIndex === 0;
-            this.isLast = !this.props.target.nextElementSibling;
-        } else {
-            const tr = this.props.target.parentElement;
-            this.isFirst = !tr.previousElementSibling;
-            this.isLast = !tr.nextElementSibling;
-        }
-        this.items = this.props.type === "column" ? this.colItems() : this.rowItems();
+        this.dropdownRef = useRef("dropdown");
+        this.debouncedUpdatePosition = useDebounced(() => {
+            this.updatePosition();
+        });
+        useEffect(
+            () => {
+                if (this.props.type === "column") {
+                    this.isFirst = this.props.target.cellIndex === 0;
+                    this.isLast = !this.props.target.nextElementSibling;
+                } else {
+                    const tr = this.props.target.parentElement;
+                    this.isFirst = !tr.previousElementSibling;
+                    this.isLast = !tr.nextElementSibling;
+                }
+                this.items = this.props.type === "column" ? this.colItems() : this.rowItems();
+                this.debouncedUpdatePosition();
+            },
+            () => [this.props.target]
+        );
+        onMounted(() => {
+            this.overlayEl = this.dropdownRef.el;
+        });
     }
 
     get hasCustomSize() {
@@ -42,9 +56,37 @@ export class TableMenu extends Component {
         );
     }
 
+    updatePosition() {
+        if (!this.overlayEl || !this.props.target) {
+            return;
+        }
+        const targetRect = this.props.target.getBoundingClientRect();
+        const container = this.overlayEl.parentElement;
+        const containerRect = container.getBoundingClientRect();
+        if (this.props.type === "column") {
+            Object.assign(this.overlayEl.style, {
+                transform: "translateY(-100%)",
+                top: `${targetRect.top - containerRect.top}px`,
+                left: `${targetRect.left - containerRect.left}px`,
+                width: `${targetRect.width}px`,
+            });
+        } else {
+            const isLTR = this.props.direction === "ltr";
+            const inlineStartOffset = isLTR
+                ? targetRect.left - containerRect.left
+                : containerRect.right - targetRect.right;
+            Object.assign(this.overlayEl.style, {
+                position: "absolute",
+                top: `${targetRect.top - containerRect.top}px`,
+                insetInlineStart: `${inlineStartOffset}px`,
+                transform: isLTR ? "translateX(-100%)" : "translateX(100%)",
+                height: `${targetRect.height}px`,
+            });
+        }
+    }
     onSelected(item) {
         item.action(this.props.target);
-        this.props.overlay.close();
+        this.props.close();
     }
 
     colItems() {
