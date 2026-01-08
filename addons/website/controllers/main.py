@@ -621,7 +621,7 @@ class Website(Home):
             }
         term = fuzzy_term or term
         search_results = request.website._search_render_results(search_results, limit)
-
+        print(search_results)
         mappings = []
         results_data = []
         for search_result in search_results:

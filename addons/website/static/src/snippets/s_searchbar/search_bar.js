@@ -31,6 +31,7 @@ export class SearchBar extends Interaction {
         this.menuEl = null;
         this.searchType = this.inputEl.dataset.searchType;
         const orderByEl = this.el.querySelector(".o_search_order_by");
+        console.log(orderByEl);
         const form = orderByEl.closest("form");
         this.order = orderByEl.value;
         this.limit = parseInt(this.inputEl.dataset.limit) || 5;
@@ -90,6 +91,16 @@ export class SearchBar extends Interaction {
     }
 
     async fetch() {
+        console.log("settings", {
+            search_type: this.searchType,
+            term: this.inputEl.value,
+            order: this.order,
+            limit: this.limit,
+            max_nb_chars: Math.round(
+                Math.max(this.autocompleteMinWidth, parseInt(this.el.clientWidth)) * 0.22
+            ),
+            options: this.options,
+        });
         const res = await rpc("/website/snippet/autocomplete", {
             search_type: this.searchType,
             term: this.inputEl.value,
@@ -100,6 +111,7 @@ export class SearchBar extends Interaction {
             ),
             options: this.options,
         });
+        console.log("res", res);
         const fieldNames = this.getFieldsNames();
         res.results.forEach((record) => {
             for (const fieldName of fieldNames) {
