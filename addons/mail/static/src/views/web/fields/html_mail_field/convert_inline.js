@@ -36,6 +36,9 @@ function commonParentGet(node1, node2, root = undefined) {
 
 const RE_COL_MATCH = /(^| )col(-[\w\d]+)*( |$)/;
 const RE_OFFSET_MATCH = /(^| )offset(-[\w\d]+)*( |$)/;
+const RE_RESPONSIVE_COLUMN_MATCH = /^col-(sm|md|lg|xl)-([1-9]|1[0-2])$/;
+const RE_RESPONSIVE_OFFSET_MATCH = /^offset-(sm|md|lg|xl)-([1-9]|1[0-2])$/;
+const RE_BASE_COLUMN_MATCH = /^col(?:-([1-9]|1[0-2]))?$/;
 const RE_PADDING_MATCH = /[ ]*padding[^;]*;/g;
 const RE_PADDING = /([\d.]+)/;
 const RE_WHITESPACE = /[\s\u200b]*/;
@@ -294,9 +297,26 @@ export function bootstrapToTable(element) {
             bootstrapRow.remove();
 
             // COLUMNS
-            const bootstrapColumns = [...tr.children].filter(
-                (column) => column.className && column.className.match(RE_COL_MATCH)
-            );
+            const bootstrapColumns = [...tr.children]
+                .filter((column) => column.className && column.className.match(RE_COL_MATCH))
+                .map((column) => {
+                    // Normalize Bootstrap column classes:
+                    // if a base `col` / `col-x` is present, remove all responsive
+                    // column and offset classes to avoid mixed sizing strategies.
+                    const classList = [...column.classList];
+                    if (!classList.some((cls) => RE_BASE_COLUMN_MATCH.test(cls))) {
+                        return column;
+                    }
+                    classList.forEach((cls) => {
+                        if (
+                            RE_RESPONSIVE_COLUMN_MATCH.test(cls) ||
+                            RE_RESPONSIVE_OFFSET_MATCH.test(cls)
+                        ) {
+                            column.classList.remove(cls);
+                        }
+                    });
+                    return column;
+                });
 
             // 1. Replace generic "col" classes with specific "col-n", computed
             //    by sharing the available space between them.
