@@ -1001,7 +1001,7 @@ export class ListPlugin extends Plugin {
     applyColorToListItem(color, mode) {
         const selectedNodes = new Set(
             this.dependencies.selection
-                .getSelectedNodes()
+                .getTargetedNodes()
                 .map((n) => closestElement(n, "li"))
                 .filter(Boolean)
         );
