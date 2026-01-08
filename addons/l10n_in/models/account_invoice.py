@@ -55,6 +55,15 @@ class AccountMove(models.Model):
         precompute=True
     )
     l10n_in_gstin = fields.Char(string="GSTIN")
+    l10n_in_invoice_label = fields.Selection(
+        selection=[
+            ('invoice', 'Invoice'),
+            ('tax_invoice', 'Tax Invoice'),
+            ('bill_of_supply', 'Bill of Supply'),
+            ('invoice_cum_bill_of_supply', 'Invoice-cum-Bill of Supply'),
+        ],
+        compute='_compute_l10n_in_invoice_label',
+    )
     # For Export invoice this data is need in GSTR report
     l10n_in_shipping_bill_number = fields.Char('Shipping bill number')
     l10n_in_shipping_bill_date = fields.Date('Shipping bill date')
@@ -211,6 +220,28 @@ class AccountMove(models.Model):
                     )._get_fiscal_position(virtual_partner)
             else:
                 super(AccountMove, moves)._compute_fiscal_position_id()
+
+    @api.depends('l10n_in_gst_treatment', 'invoice_line_ids.tax_ids')
+    def _compute_l10n_in_invoice_label(self):
+        exempt_types = {'exempt', 'nil_rated', 'non_gst'}
+        for move in self:
+            if move.country_code != 'IN' or not move.is_sale_document(include_receipts=False):
+                move.l10n_in_invoice_label = False
+                continue
+            gst_treatment = move.l10n_in_gst_treatment
+            company = move.company_id
+            tax_types = set(move.invoice_line_ids.tax_ids.mapped('l10n_in_tax_type'))
+            invoice_label = 'invoice'
+            if company.l10n_in_is_gst_registered and tax_types:
+                if gst_treatment in ['overseas', 'special_economic_zone']:
+                    invoice_label = 'tax_invoice'
+                elif tax_types.issubset(exempt_types):
+                    invoice_label = 'bill_of_supply'
+                elif tax_types.isdisjoint(exempt_types):
+                    invoice_label = 'tax_invoice'
+                elif gst_treatment in ['unregistered', 'consumer']:
+                    invoice_label = 'invoice_cum_bill_of_supply'
+            move.l10n_in_invoice_label = invoice_label
 
     @api.onchange('name')
     def _onchange_name_warning(self):
