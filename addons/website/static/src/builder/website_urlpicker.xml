@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+<t t-name="website.WebsiteUrlAutoComplete" t-inherit="web.AutoComplete" t-inherit-mode="primary">
+    <xpath expr="//input[@t-ref='input']" position="attributes">
+        <attribute name="t-attf-class" add="{{inputClass}}" separator=" "/>
+    </xpath>
+    <xpath expr="//input[@t-ref='input']" position="after">
+        <button class="btn" title="Preview this URL in a new tab" t-on-click="openPreviewUrl">
+            <i class="fa fa-fw fa-external-link"/>
+        </button>
+    </xpath>
+
+    <xpath expr="//div[@class='o-autocomplete']" position="attributes">
+        <attribute name="t-att-data-action-id">props.info.actionId</attribute>
+        <attribute name="t-att-data-action-param">props.info.actionParam</attribute>
+        <attribute name="t-att-data-action-value">props.info.actionValue</attribute>
+        <attribute name="t-att-data-class-action">props.info.classAction</attribute>
+        <attribute name="t-att-data-style-action">props.info.styleAction</attribute>
+        <attribute name="t-att-data-style-action-value">props.info.styleActionValue</attribute>
+        <attribute name="t-att-data-attribute-action">props.info.attributeAction</attribute>
+        <attribute name="t-att-data-attribute-action-value">props.info.attributeActionValue</attribute>
+    </xpath>
+</t>
+
+<t t-name="website.WebsiteUrlPicker">
+    <WebsiteUrlAutoComplete
+        info="info"
+        value="state.value"
+        sources="sources"
+        updateValue.bind="updateValue"
+        onChange.bind="onChange"
+        placeholder="props.placeholder"
+        title="props.title"
+        inputClass="'o-hb-input-base o_builder_url_input'"
+        menuCssClass="'o_website_ui_autocomplete'"
+    />
+</t>
+
+</templates>
