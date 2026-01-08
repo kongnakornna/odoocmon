@@ -171,12 +171,12 @@ class SaleOrder(models.Model):
                 ('city', '=', city),
                 ('state_id', '=', state),
                 ('country_id', '=', country),
-                ('parent_id', '=', parent_id),
+                ('parent_id', 'in', [parent_id, order.partner_id.id]),
                 ('type', '=', 'delivery'),
             ], limit=1)
 
             shipping_partner = existing_partner or order.env['res.partner'].create({
-                'parent_id': parent_id,
+                'parent_id': order.partner_id.id,
                 'type': 'delivery',
                 'name': name,
                 'street': street,

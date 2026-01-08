@@ -40,6 +40,38 @@ class TestSaleOrder(ClickAndCollectCommon):
         so = self._create_in_store_delivery_order(pickup_location_data={'id': warehouse_2.id})
         self.assertEqual(so.warehouse_id, warehouse_2)
 
+    def test_pickup_location_creates_flat_shipping_addresses(self):
+        """
+        Confirming a SO with a pickup location should not create a shipping address that has another
+        shipping address as its parent. This prevents unintended address hierarchies.
+        """
+        so = self._create_in_store_delivery_order(pickup_location_data={
+            'id': self.warehouse.id,
+            'name': 'Pickup Warehouse 1',
+            'code': 'PW1',
+            'street': "123 Main St",
+            'city': "Metropolis",
+            'zip_code': "12345",
+            'country_code': self.country_us.code,
+            'email': 'test@example.com',
+            'phone': '+1234567890',
+        })
+        so._action_confirm()
+        warehouse_2 = self._create_warehouse()
+        so2 = self._create_in_store_delivery_order(pickup_location_data={
+            'id': warehouse_2.id,
+            'name': 'Pickup Warehouse 2',
+            'code': 'PW2',
+            'street': "321 Second St",
+            'city': "New Town",
+            'zip_code': "54321",
+            'country_code': self.country_us.code,
+            'email': 'test@example.com',
+            'phone': '+1234567890',
+        })
+        so2._action_confirm()
+        self.assertEqual(so2.partner_shipping_id.parent_id, so.partner_shipping_id.parent_id)
+
     def test_setting_pickup_location_assigns_correct_fiscal_position(self):
         fp_us = self.env['account.fiscal.position'].create({
             'name': "Test US fiscal position",
