@@ -48,8 +48,13 @@ class PosLoadMixin(models.AbstractModel):
             raise ValueError("config must be provided to read PoS data.")
 
         fields = self._load_pos_data_fields(config)
-        records = records.read(fields, load=False)
-        return records or []
+        read_records = []
+        for record in records:
+            try:
+                read_records.extend(record.read(fields, load=False))
+            except AccessError:
+                pass
+        return read_records
 
     def _unrelevant_records(self, config):
         unrelevant_record_ids = []
