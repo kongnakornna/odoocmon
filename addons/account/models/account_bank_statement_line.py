@@ -524,6 +524,12 @@ class AccountBankStatementLine(models.Model):
                 'partner_id': self.partner_id.id,
                 'journal_id': None,
             })
+<<<<<<< 68e86f364a0594a42ab8e6c92698e3980e42cd19
+||||||| 863d89adeb36c6d07dc3c84ed327b4d3ddbb2e28
+        return bank_account.filtered(lambda x: x.company_id.id in (False, self.company_id.id))
+=======
+        return bank_account.filtered(lambda x: x.company_id.id in (False, self.company_id.id)).sudo(False)
+>>>>>>> 7681678aa9050b5ba10043287217c2bc18592e3b
 
         return bank_account
 
