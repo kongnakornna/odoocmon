@@ -451,17 +451,28 @@ class AccountMoveSend(models.AbstractModel):
         :param invoice:         An account.move record.
         :param invoice_data:    The collected data for the invoice so far.
         """
-        # create an attachment that will become 'invoice_pdf_report_file'
-        # note: Binary is used for security reason
-        attachment_to_create = [invoice_data['pdf_attachment_values'] for invoice_data in invoices_data.values() if invoice_data.get('pdf_attachment_values')]
-        if not attachment_to_create:
-            return
-
-        attachments = self.sudo().env['ir.attachment'].create(attachment_to_create)
-        res_id_to_attachment = {attachment.res_id: attachment for attachment in attachments}
+        Attachment = self.sudo().env['ir.attachment']
 
         for invoice, invoice_data in invoices_data.items():
-            if attachment := res_id_to_attachment.get(invoice.id):
+            pdf_vals = invoice_data.get('pdf_attachment_values')
+
+            if pdf_vals:
+                # Search for an existing attachment for this specific invoice and filename to prevents duplicate PDFs in the chatter sidebar
+                existing_pdf = Attachment.search([
+                    ('res_model', '=', 'account.move'),
+                    ('res_id', '=', invoice.id),
+                    ('name', '=', pdf_vals.get('name'))
+                ], limit=1)
+
+                if existing_pdf:
+                    #  Update existing attachment content
+                    # We use 'raw' if available for better performance, else 'datas'
+                    existing_pdf.write(pdf_vals)
+                    attachment = existing_pdf
+                else:
+                    # Create new attachment if it doesn't exist
+                    attachment = Attachment.create(pdf_vals)
+
                 invoice.message_main_attachment_id = attachment
                 invoice.invalidate_recordset(fnames=['invoice_pdf_report_id', 'invoice_pdf_report_file'])
                 invoice.is_move_sent = True

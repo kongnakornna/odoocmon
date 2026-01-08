@@ -4,7 +4,7 @@ import io
 
 from lxml import etree
 
-from odoo import _, api, fields, models, tools, SUPERUSER_ID
+from odoo import _, api, fields, models, tools
 from odoo.addons.account_edi_ubl_cii.models.account_edi_common import SUPPORTED_FILE_TYPES
 from odoo.tools import cleanup_xml_node
 from odoo.tools.pdf import OdooPdfFileReader, OdooPdfFileWriter
@@ -277,12 +277,30 @@ class AccountMoveSend(models.AbstractModel):
         # EXTENDS 'account'
         super()._link_invoice_documents(invoices_data)
 
-        attachments_vals = [
-            invoice_data.get('ubl_cii_xml_attachment_values')
-            for invoice_data in invoices_data.values()
-            if invoice_data.get('ubl_cii_xml_attachment_values')
-        ]
-        if attachments_vals:
-            attachments = self.env['ir.attachment'].with_user(SUPERUSER_ID).create(attachments_vals)
-            res_ids = attachments.mapped('res_id')
-            self.env['account.move'].browse(res_ids).invalidate_recordset(fnames=['ubl_cii_xml_id', 'ubl_cii_xml_file'])
+        Attachment = self.sudo().env['ir.attachment']
+        moves_to_invalidate = self.env['account.move']
+
+        for invoice, invoice_data in invoices_data.items():
+            xml_vals = invoice_data.get('ubl_cii_xml_attachment_values')
+
+            if xml_vals:
+                # Search for an existing attachment with the same name on this move
+                existing_attachment = Attachment.search([
+                    ('res_model', '=', 'account.move'),
+                    ('res_id', '=', invoice.id),
+                    ('name', '=', xml_vals.get('name'))
+                ], limit=1)
+
+                if existing_attachment:
+                    # Update existing attachment
+                    # Ensure we handle both 'raw' (bytes) or 'datas' (base64 string)
+                    existing_attachment.write(xml_vals)
+                else:
+                    # Create a new one if not found
+                    Attachment.create(xml_vals)
+
+                moves_to_invalidate |= invoice
+
+        # Invalidate the cache for all affected moves in one go for performance
+        if moves_to_invalidate:
+            moves_to_invalidate.invalidate_recordset(fnames=['ubl_cii_xml_id', 'ubl_cii_xml_file'])
