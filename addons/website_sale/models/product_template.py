@@ -13,6 +13,7 @@ from odoo.tools.sql import SQL, column_exists, create_column
 from odoo.tools.translate import html_translate
 
 from odoo.addons.website.models import ir_http
+from odoo.addons.website.structure_data_defination import extend_schema, SchemaBuilder, register_schema, SchemaDefinition
 from odoo.addons.website.tools import text_from_html
 from odoo.addons.website_sale.const import SHOP_PATH
 
@@ -20,6 +21,75 @@ from odoo.addons.website_sale.const import SHOP_PATH
 RARE_DELIMITER = '\u241E'
 
 _logger = logging.getLogger(__name__)
+
+register_schema([
+    SchemaDefinition(
+        type="Product",
+        required={"name"},
+        optional={
+            "description", "image", "sku", "gtin", "gtin13", "brand",
+            "offers", "category", "mpn", "review", "aggregateRating", "url",
+        },
+        allow_multiple={"offers", "review"},
+        nested={
+            "brand": "Organization",
+            "offers": "Offer",
+            "review": "Review",
+            "aggregateRating": "AggregateRating",
+        },
+    ),
+    SchemaDefinition(
+        type="Offer",
+        required={"price", "priceCurrency"},
+        optional={
+            "url", "itemCondition", "priceValidUntil", "seller",
+            "eligibleRegion", "validFrom", "sku", "availability",
+        },
+        nested={
+            "seller": "Organization",
+            "eligibleRegion": "Country",
+        },
+    ),
+    SchemaDefinition(
+        type="Review",
+        required={"author", "reviewBody", "reviewRating"},
+        optional={"datePublished", "publisher", "itemReviewed", "name"},
+        nested={
+            "author": "Person",
+            "publisher": "Organization",
+            "itemReviewed": "Product",
+            "reviewRating": "Rating",
+        },
+    ),
+    SchemaDefinition(
+        type="Rating",
+        required={"ratingValue"},
+        optional={"bestRating", "worstRating"},
+    ),
+    SchemaDefinition(
+        type="AggregateRating",
+        required={"ratingValue", "reviewCount"},
+        optional={"bestRating", "worstRating", "ratingCount"},
+    ),
+    SchemaDefinition(
+        type="ProductGroup",
+        required={"name"},
+        optional={
+            "description", "image", "brand", "hasVariant",
+            "url", "sku", "productGroupID", "variesBy",
+        },
+        allow_multiple={"hasVariant", "variesBy"},
+        nested={
+            "brand": "Organization",
+            "hasVariant": "Product",
+        },
+    ),
+])
+
+extend_schema(
+    "CollectionPage",
+    add_nested_types={"hasPart": ["Product"]},
+)
 
 
 def get_translated_field_gist_index(registry, column_name):
@@ -1008,41 +1078,38 @@ class ProductTemplate(models.Model):
                 ), pricelist_rule_id
         return price, pricelist_rule_id
 
-    def _to_markup_data(self, website):
-        """ Generate JSON-LD markup data for the current product template.
-
-        If the template has multiple variants, the https://schema.org/ProductGroup schema is used.
-        Otherwise, the markup data generation is delegated to the variant to use the
-        https://schema.org/Product schema.
-
-        :param website website: The current website.
-        :return: The JSON-LD markup data.
-        :rtype: dict
-        """
+    def _to_structured_data(self, website):
         self.ensure_one()
 
+        org = website.organization_structured_data(with_id=True)
         if self.product_variant_count == 1:
-            return self.product_variant_id._to_markup_data(website)
-
-        # perf: temporal solution to avoid slowness when product have many variants and pricelist rules
-        limit = self.env['ir.config_parameter'].sudo().get_int('website_sale.markup_data_limit_variants') or None
-        if limit:
-            product_variant_ids = self.product_variant_ids[:limit]
-        else:
-            product_variant_ids = self.product_variant_ids
+            return [org, self.product_variant_id._to_structured_data(website)]
 
         base_url = website.get_base_url()
-        markup_data = {
-            '@context': 'https://schema.org/',
-            '@type': 'ProductGroup',
-            'name': self.name,
-            'image': f'{base_url}{website.image_url(self, "image_1920")}',
-            'url': f'{base_url}{self.website_url}',
-            'hasVariant': [product._to_markup_data(website) for product in product_variant_ids]
-        }
+        brand = f"{base_url}/#organization"
+        product_group_id = (
+            self.default_code
+            or (self.product_variant_ids[:1].default_code)
+            or f"TEMPLATE-{self.id}"
+        )
+        group = SchemaBuilder("ProductGroup").set(
+            name=self.name,
+            url=f"{base_url}{self.website_url}",
+            image=f"{base_url}{website.image_url(self, 'image_1920')}",
+            description=self.description_sale,
+            product_group_id=product_group_id,
+        )
+        brand_obj = SchemaBuilder.create_id_reference("Organization", brand)
+        if brand_obj:
+            group.add_nested(brand=brand_obj)
+
+        for variant in self.product_variant_ids:
+            group.add_nested(has_variant=variant._to_structured_data(website))
+
         if self.description_ecommerce:
-            markup_data['description'] = text_from_html(self.description_ecommerce)
-        return markup_data
+            group.set(description=text_from_html(self.description_ecommerce))
+
+        return [org, group]
 
     def _get_ribbon(self, price_vals=None, auto_assign_ribbons=None, variant=None):
         """Return the ribbon to display for the current template.
