@@ -107,6 +107,9 @@ patch(PosStore.prototype, {
             }
 
             if (line.is_downpayment) {
+                if (sale_order.amount_paid > 0) {
+                    continue;
+                }
                 line.product_id = this.config.down_payment_product_id;
             }
 
