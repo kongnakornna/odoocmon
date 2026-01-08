@@ -31,16 +31,11 @@ class ResConfigSettings(models.TransientModel):
     stock_move_email_validation = fields.Boolean(related='company_id.stock_move_email_validation', readonly=False)
     module_stock_sms = fields.Boolean("SMS Confirmation")
     module_delivery = fields.Boolean("Delivery Methods")
+    is_delivery_module_installed = fields.Boolean(compute='_compute_is_delivery_module_installed')
     module_delivery_dhl = fields.Boolean("DHL Express Connector")
     module_delivery_fedex_rest = fields.Boolean("FedEx Connector")
     module_delivery_ups_rest = fields.Boolean("UPS Connector")
     module_delivery_usps_rest = fields.Boolean("USPS Connector")
-    module_delivery_bpost = fields.Boolean("bpost Connector")
-    module_delivery_easypost = fields.Boolean("Easypost Connector")
-    module_delivery_sendcloud = fields.Boolean("Sendcloud Connector")
-    module_delivery_shiprocket = fields.Boolean("Shiprocket Connector")
-    module_delivery_starshipit = fields.Boolean("Starshipit Connector")
-    module_delivery_envia = fields.Boolean("Envia.com Connector")
     module_quality_control = fields.Boolean("Quality")
     module_quality_control_worksheet = fields.Boolean("Quality Worksheet")
     group_stock_multi_locations = fields.Boolean('Storage Locations', implied_group='stock.group_stock_multi_locations',
@@ -99,6 +94,30 @@ class ResConfigSettings(models.TransientModel):
     def onchange_adv_location(self):
         if self.group_stock_adv_location and not self.group_stock_multi_locations:
             self.group_stock_multi_locations = True
+
+    @api.depends('module_delivery')
+    def _compute_is_delivery_module_installed(self):
+        for config in self:
+            config.is_delivery_module_installed = 'delivery' in self.env['ir.module.module']._installed()
+
+    def action_open_delivery_methods(self):
+        return self.env['ir.actions.actions']._for_xml_id("delivery.action_delivery_carrier_form")
+
+    def action_view_delivery_provider_modules(self):
+        exclude_apps = ['delivery_barcode', 'delivery_stock_picking_batch', 'delivery_iot']
+        return {
+            'name': _('New Providers'),
+            'res_model': 'ir.module.module',
+            'view_mode': 'kanban,list',
+            'views': [
+                (self.env.ref('stock.stock_delivery_provider_module_kanban').id, 'kanban'),
+                (self.env.ref('stock.stock_delivery_provider_module_list').id, 'list'),
+            ],
+            'search_view_id': [self.env.ref('stock.stock_delivery_provider_module_search').id, 'search'],
+            'domain': [['name', '=like', 'delivery_%'], ['name', 'not in', exclude_apps]],
+            'type': 'ir.actions.act_window',
+            'help': _('''<p class="o_view_nocontent">Buy Odoo Enterprise now to get more providers.</p>'''),
+        }
 
     def set_values(self):
         warehouse_grp = self.env.ref('stock.group_stock_multi_warehouses')
