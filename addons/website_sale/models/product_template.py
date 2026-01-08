@@ -675,6 +675,21 @@ class ProductTemplate(models.Model):
             # price information regarding the product
             combination_info['compare_list_price'] = 0
 
+        # for packaging pricings
+        combination_info['packaging_prices'] = {}
+        for product_uom in set(product_or_template.uom_ids + product_or_template.uom_id):
+            uom_price = pricelist._get_product_price(  # unit price in packaging UOM
+                product=product_or_template,
+                quantity=quantity,
+                uom=product_uom,
+            )
+            base_uom_price = product_uom._compute_price(  # convert packaging prices to base UOM
+                price=uom_price,
+                to_unit=product_or_template.uom_id,
+            )
+
+            combination_info['packaging_prices'][product_uom.id] = base_uom_price
+
         return combination_info
 
     @api.model
