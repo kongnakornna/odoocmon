@@ -94,15 +94,19 @@ class HrAttendanceOvertimeLine(models.Model):
             ('employee_id', 'in', self.employee_id.ids),
         ])
 
+    @api.ondelete(at_uninstall=False)
+    def _ondelete_recompute_linked_attendances(self):
+        self._linked_attendances().invalidate_recordset(['linked_overtime_ids'])
+
     def write(self, vals):
         if any(key in vals for key in ['status', 'manual_duration']):
             attendances = self._linked_attendances()
-            self.env.add_to_compute(
-                 attendances._fields['overtime_status'],
-                 attendances
-            )
-            self.env.add_to_compute(
-                 attendances._fields['validated_overtime_hours'],
-                 attendances
-            )
+            for f in attendances.env.registry.get_dependent_fields(attendances._fields['linked_overtime_ids']):
+                if f.model_name != attendances._name:
+                    continue
+                if f.store:
+                    self.env.add_to_compute(f, attendances)
+                else:
+                    attendances.invalidate_recordset([f.name])
+
         return super().write(vals)
