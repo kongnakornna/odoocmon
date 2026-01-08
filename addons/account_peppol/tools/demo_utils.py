@@ -84,7 +84,6 @@ def _mock_call_peppol_proxy(func, self, endpoint, params=None):
         'update_user': lambda _user: {},
         'cancel_peppol_registration': lambda _user: {},
         'unregister_to_sender': _mock_unregister_to_sender,
-        'migrate_peppol_registration': lambda _user: {'migration_key': 'demo_migration_key'},
         'participant_status': lambda _user: {'peppol_state': 'receiver'},
         'set_webhook': lambda _user: {},
         # document routes
