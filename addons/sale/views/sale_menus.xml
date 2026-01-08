@@ -67,11 +67,6 @@
                 action="product.product_pricelist_action2"
                 groups="product.group_product_pricelist"
                 sequence="30"/>
-            <menuitem id="menu_product_pricelist_items"
-                name="Price Rules"
-                action="product.product_pricelist_item_action_multi_edit"
-                groups="base.group_no_one"
-                sequence="30"/>  <!-- Ensure it always comes after the pricelists menu -->
 
         </menuitem>
 

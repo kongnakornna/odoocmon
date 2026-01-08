@@ -232,7 +232,7 @@
                                     <field name="min_quantity" optional="show"/>
                                     <field
                                         name="date_start"
-                                        string="Validity Period"
+                                        string="Validity"
                                         widget="daterange"
                                         options="{'end_date_field': 'date_end'}"
                                         optional="hide"
