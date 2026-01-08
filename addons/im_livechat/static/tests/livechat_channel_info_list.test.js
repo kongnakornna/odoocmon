@@ -103,12 +103,11 @@ test("shows live chat status in discuss sidebar", async () => {
         country_id: countryId,
         channel_type: "livechat",
         livechat_operator_id: serverState.partnerId,
-        livechat_status: "waiting",
+        livechat_status: "in_progress",
     });
     await start();
     await openDiscuss(channelId);
-    await contains(".o-livechat-ChannelInfoList button.active", { text: "Waiting for customer" });
-    await contains(".o-mail-DiscussSidebar-item span[title='Waiting for customer']");
+    await contains(".o-livechat-ChannelInfoList button.active", { text: "In progress" });
     await click(".o-livechat-ChannelInfoList button", { text: "Looking for help" });
     await contains(".o-livechat-ChannelInfoList button.active", { text: "Looking for help" });
     await contains(".o-mail-DiscussSidebar-item span[title='Looking for help']");
@@ -117,48 +116,6 @@ test("shows live chat status in discuss sidebar", async () => {
     await contains(
         ".o-mail-MessagingMenu .o-mail-NotificationItem:contains('Visitor #20') [title='Looking for help']"
     );
-});
-
-test("editing livechat status is synced between tabs", async () => {
-    const pyEnv = await startServer();
-    const userId = pyEnv["res.users"].create({ name: "James" });
-    pyEnv["res.partner"].create({
-        name: "James",
-        user_ids: [userId],
-    });
-    const countryId = pyEnv["res.country"].create({ code: "be", name: "Belgium" });
-    const guestId = pyEnv["mail.guest"].create({
-        name: "Visitor #20",
-    });
-    const channelId = pyEnv["discuss.channel"].create({
-        channel_member_ids: [
-            Command.create({ partner_id: serverState.partnerId, livechat_member_type: "agent" }),
-            Command.create({ guest_id: guestId, livechat_member_type: "visitor" }),
-        ],
-        country_id: countryId,
-        channel_type: "livechat",
-        livechat_operator_id: serverState.partnerId,
-        livechat_status: "in_progress",
-    });
-    const tab1 = await start({ asTab: true });
-    const tab2 = await start({ asTab: true });
-    await openDiscuss(channelId, { target: tab1 });
-    await openDiscuss(channelId, { target: tab2 });
-    await contains(`${tab1.selector} .o-livechat-ChannelInfoList button.active`, {
-        text: "In progress",
-    });
-    await contains(`${tab2.selector} .o-livechat-ChannelInfoList button.active`, {
-        text: "In progress",
-    });
-    await click(`${tab1.selector} .o-livechat-ChannelInfoList button`, {
-        text: "Waiting for customer",
-    });
-    await contains(`${tab1.selector} .o-livechat-ChannelInfoList button.active`, {
-        text: "Waiting for customer",
-    });
-    await contains(`${tab2.selector} .o-livechat-ChannelInfoList button.active`, {
-        text: "Waiting for customer",
-    }); // Status should be synced with bus
 });
 
 test("Manage expertises from channel info list", async () => {
@@ -228,7 +185,6 @@ test("Disable actions for non-livechat users", async () => {
     await start();
     await openDiscuss(channelId);
     await waitFor(".o-livechat-LivechatStatusSelection button:text(In progress):disabled");
-    await waitFor(".o-livechat-LivechatStatusSelection button:text(Waiting for customer):disabled");
     await waitFor(".o-livechat-LivechatStatusSelection button:text(Looking for help):disabled");
     await waitFor("textarea[placeholder='Add your notes here...']:disabled");
     await waitFor(".o-livechat-ExpertiseTagsAutocomplete.o-disabled");
