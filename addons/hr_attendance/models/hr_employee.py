@@ -1,11 +1,16 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 import datetime
+import math
 from zoneinfo import ZoneInfo
 
 from dateutil.relativedelta import relativedelta
 from collections import defaultdict
 from odoo.tools.intervals import Intervals
 from odoo import models, fields, api, exceptions, _
+from odoo.fields import Command
+
+EARTH_RADIUS_M = 6_371_000   # meters
+DEGREE_TO_M = 111_320       # meters per latitude degree (approx)
 
 
 class HrEmployee(models.Model):
@@ -173,6 +178,85 @@ class HrEmployee(models.Model):
         }
         self._bus_send("hr.employee/presence", payload)
 
+    def _calculate_employee_distance_from_workplace(self, emp_lat, emp_lon, wp_lat, wp_lon, wp_radius_m):
+        """
+        Return distance in meters.
+        Returns None when bounding-box rejection applies and co-ordinates are not within radius.
+        """
+        # Bounding-box rejection using workplace radius
+        lat_diff_m = abs(emp_lat - wp_lat) * DEGREE_TO_M
+        if lat_diff_m > wp_radius_m:
+            return None
+
+        mean_lat_rad = math.radians((emp_lat + wp_lat) / 2)
+        lon_diff_m = abs(emp_lon - wp_lon) * DEGREE_TO_M * math.cos(mean_lat_rad)
+        if lon_diff_m > wp_radius_m:
+            return None
+
+        lat1, lon1, lat2, lon2 = map(math.radians, (emp_lat, emp_lon, wp_lat, wp_lon))
+        x = (lon2 - lon1) * math.cos((lat1 + lat2) / 2)
+        y = lat2 - lat1
+        return EARTH_RADIUS_M * math.hypot(x, y)
+
+    def _compute_geofence_values(self, vals):
+        """Return computed geofence values based on check-in location."""
+        assigned_loc = None
+        day_field = f"{vals.get('check_in').strftime('%A').lower()}_location_id"
+
+        assigned_loc = self[day_field] if day_field in self._fields else self.work_location_id
+
+        all_locations = self.env['hr.work.location'].search([
+            ('company_id', '=', self.company_id.id),
+            ('workplace_latitude', '!=', False),
+            ('workplace_longitude', '!=', False),
+            ('workplace_radius', '>=', 0),
+        ])
+
+        # Distance helper
+        def get_distance(loc):
+            return self._calculate_employee_distance_from_workplace(
+                vals.get('in_latitude'),
+                vals.get('in_longitude'),
+                loc.workplace_latitude,
+                loc.workplace_longitude,
+                loc.workplace_radius,
+            )
+
+        closest_loc = None
+        closest_dist = float('inf')
+        valid_locs = []
+
+        for loc in all_locations:
+            dist = get_distance(loc)
+            if dist is not None and dist <= loc.workplace_radius:
+                valid_locs.append(loc.id)
+                if dist < closest_dist:
+                    closest_loc = loc
+                    closest_dist = dist
+
+        if not valid_locs:
+            return {
+                'geo_fence_status': 'no_location',
+            }
+
+        if assigned_loc and assigned_loc.id in valid_locs:
+            return {
+                'attendance_loc_id': assigned_loc.id,
+                'geo_fence_status': 'ok',
+            }
+
+        if len(valid_locs) > 1:
+            return {
+                'geo_fence_status': 'multiple_locations',
+                'valid_loc_ids': [Command.set(valid_locs)],
+                'attendance_loc_id': closest_loc.id,
+            }
+
+        return {
+            'attendance_loc_id': closest_loc.id,
+            'geo_fence_status': 'outside_employee_location' if assigned_loc else 'ok',
+        }
+
     def _attendance_action_change(self, geo_information=None):
         """ Check In/Check Out action
             Check In: create a new attendance record
@@ -188,6 +272,10 @@ class HrEmployee(models.Model):
                     'check_in': action_date,
                     **{'in_%s' % key: geo_information[key] for key in geo_information}
                 }
+                if self.company_id.geo_fence_attendance:
+                    if not vals.get('in_latitude') or not vals.get('in_longitude'):
+                        raise exceptions.UserError(self.env._('Location access is required for attendance check-in because geo-fencing is enabled.'))
+                    vals.update(self._compute_geofence_values(vals))
             else:
                 vals = {
                     'employee_id': self.id,

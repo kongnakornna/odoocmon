@@ -79,6 +79,16 @@ class HrAttendance(models.Model):
     expected_hours = fields.Float(compute="_compute_expected_hours", store=True, aggregator="sum")
     device_tracking_enabled = fields.Boolean(related="employee_id.company_id.attendance_device_tracking")
     linked_overtime_ids = fields.Many2many('hr.attendance.overtime.line', compute='_compute_linked_overtime_ids', readonly=False)
+    location_distance = fields.Float(string="Proximity", compute="_compute_location_distance", default=0.0, store=True, readonly=True, help="Distance between the check-in location and the reference point defined in the attendance settings.")
+    valid_loc_ids = fields.Many2many('hr.work.location', 'hr_attendance_valid_locations', 'attendance_id', 'location_id', help="Work locations matching the employee's check-in coordinates.")
+    attendance_loc_id = fields.Many2one('hr.work.location', string="Attendance Location", domain="[('id','in',valid_loc_ids)]")
+    geo_fence_enabled = fields.Boolean(related="employee_id.company_id.geo_fence_attendance")
+    geo_fence_status = fields.Selection([
+        ('ok', 'Valid'),
+        ('no_location', 'No Matching Location'),
+        ('multiple_locations', 'Multiple Locations'),
+        ('outside_employee_location', 'Outside Employee Location'),
+    ])
 
     @api.depends("check_in", "employee_id")
     def _compute_date(self):
@@ -189,6 +199,23 @@ class HrAttendance(models.Model):
                 attendance.worked_hours = delta / 3600.0
             else:
                 attendance.worked_hours = False
+
+    @api.depends("attendance_loc_id", "in_latitude", "in_longitude")
+    def _compute_location_distance(self):
+        for attendance in self:
+            loc = attendance.attendance_loc_id
+            if not loc:
+                attendance.location_distance = None
+                continue
+            attendance.location_distance = (
+                attendance.employee_id._calculate_employee_distance_from_workplace(
+                    attendance.in_latitude,
+                    attendance.in_longitude,
+                    loc.workplace_latitude,
+                    loc.workplace_longitude,
+                    loc.workplace_radius,
+                )
+            )
 
     @api.constrains('check_in', 'check_out')
     def _check_validity_check_in_check_out(self):
