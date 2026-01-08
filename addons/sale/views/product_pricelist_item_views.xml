@@ -12,7 +12,7 @@
                         <field name="min_quantity" string="Min Qty"/>
                         <field
                             name="date_start"
-                            string="Validity Period"
+                            string="Validity"
                             widget="daterange"
                             options="{'end_date_field': 'date_end'}"
                         />
@@ -42,6 +42,34 @@
                     </div>
                 </div>
             </group>
+        </field>
+    </record>
+
+    <record id="product_pricelist_item_view_search" model="ir.ui.view">
+        <field name="name">product.pricelist.item.search.inherit.sale</field>
+        <field name="model">product.pricelist.item</field>
+        <field name="inherit_id" ref="product.product_pricelist_item_view_search"/>
+        <field name="arch" type="xml">
+            <separator name="product_filters" position="after">
+                <filter
+                    name="filter_to_sell"
+                    string="Sales"
+                    domain="[
+                        '|',
+                        ('product_tmpl_id', '=', False),
+                        ('product_tmpl_id.sale_ok', '=', True),
+                    ]"
+                />
+                <filter
+                    name="filter_to_purchase"
+                    string="Purchase"
+                    domain="[
+                        '|',
+                        ('product_tmpl_id', '=', False),
+                        ('product_tmpl_id.purchase_ok', '=', True),
+                    ]"
+                />
+            </separator>
         </field>
     </record>
 

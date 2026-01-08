@@ -7,7 +7,9 @@
         <field name="arch" type="xml">
             <search string="Products Price Rules Search">
                 <filter name="Product Rule" domain="[('applied_on', '=', '1_product')]"/>
-                <filter name="Variant Rule" domain="[('applied_on', '=', '0_product_variant')]" groups="product.group_product_variant"/>
+                <filter name="Variant Rule" domain="[('applied_on', '=', '0_product_variant')]"
+                groups="product.group_product_variant"/>
+                <separator name="product_filters"/>
                 <separator/>
                 <field name="pricelist_id" groups="product.group_product_pricelist"/>
                 <field name="company_id" groups="base.group_multi_company"/>
@@ -45,12 +47,33 @@
             <list string="Price Rules">
                 <field name="pricelist_id" groups="product.group_product_pricelist" required="is_pricelist_required"/>
                 <field name="name" string="Applied On"/>
-                <field name="price"/>
                 <field name="min_quantity" colspan="4"/>
-                <field name="date_start" optional="hide"/>
-                <field name="date_end" optional="hide"/>
+                <field
+                    name="date_start"
+                    string="Validity"
+                    widget="daterange"
+                    options="{'end_date_field': 'date_end'}"
+                    optional="show"
+                />
+                <field name="price"/>
                 <field name="company_id" groups="base.group_multi_company" optional="show"/>
             </list>
+        </field>
+    </record>
+
+    <record id="product_pricelist_item_list_multi_edit" model="ir.ui.view">
+        <field name="name">product.pricelist.item.list.multi.edit</field>
+        <field name="model">product.pricelist.item</field>
+        <field name="inherit_id" ref="product_pricelist_item_tree_view"/>
+        <field name="mode">primary</field>
+        <field name="priority">999</field>
+        <field name="arch" type="xml">
+            <list position="attributes">
+                <attribute name="multi_edit">1</attribute>
+            </list>
+            <field name="company_id" position="attributes">
+                <attribute name="optional">hide</attribute>
+            </field>
         </field>
     </record>
 
@@ -165,7 +188,7 @@
                         <group name="pricelist_rule_limits">
                             <field name="min_quantity" string="Min Qty"/>
                             <field name="date_start"
-                                string="Validity Period"
+                                string="Validity"
                                 widget="daterange"
                                 options="{'end_date_field': 'date_end'}"/>
                             <field name="date_end" invisible="1"/>
