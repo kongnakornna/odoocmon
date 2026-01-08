@@ -1,15 +1,24 @@
-import { ImStatus } from "@mail/core/common/im_status";
 import { ActionPanel } from "@mail/discuss/core/common/action_panel";
+import { SelectableList } from "@mail/discuss/core/common/selectable_list";
+import { AttachmentList } from "@mail/core/common/attachment_list";
+import { MessageLinkPreviewList } from "@mail/core/common/message_link_preview_list";
+import { Gif } from "@mail/core/common/gif";
 
-import { Component, onMounted, onWillStart, useEffect, useRef, useState } from "@odoo/owl";
+import { onMounted, onWillStart, useEffect, useState } from "@odoo/owl";
 
 import { useSequential } from "@mail/utils/common/hooks";
 import { _t } from "@web/core/l10n/translation";
 import { useService } from "@web/core/utils/hooks";
 import { useDebounced } from "@web/core/utils/timing";
 
-export class ChannelInvitation extends Component {
-    static components = { ImStatus, ActionPanel };
+export class ChannelInvitation extends SelectableList {
+    static components = {
+        ...SelectableList.components,
+        ActionPanel,
+        AttachmentList,
+        MessageLinkPreviewList,
+        Gif,
+    };
     static defaultProps = { hasSizeConstraints: false };
     static props = [
         "autofocus?",
@@ -18,6 +27,7 @@ export class ChannelInvitation extends Component {
         "close?",
         "className?",
         "state?",
+        "onSelectionChange?",
     ];
     static template = "discuss.ChannelInvitation";
 
@@ -29,21 +39,26 @@ export class ChannelInvitation extends Component {
         this.notification = useService("notification");
         this.suggestionService = useService("mail.suggestion");
         this.ui = useService("ui");
-        this.inputRef = useRef("input");
         this.sequential = useSequential();
         this.state = useState({
             searchResultCount: 0,
             searchStr: "",
             selectableEmails: [],
             selectablePartners: [],
-            selectedEmails: [],
-            selectedPartners: [],
             sentEmails: new Set(),
         });
+        this.internalState.search = this.state.searchStr;
         this.debouncedFetchPartnersToInvite = useDebounced(
             this.fetchPartnersToInvite.bind(this),
             250
         );
+        const originalToggleSelection = this.toggleSelection;
+        this.toggleSelection = (option) => {
+            originalToggleSelection.call(this, option);
+            if (this.props.onSelectionChange) {
+                this.props.onSelectionChange(this.selectedPartners);
+            }
+        };
         onWillStart(() => {
             if (this.store.self_user) {
                 this.fetchPartnersToInvite();
@@ -62,42 +77,55 @@ export class ChannelInvitation extends Component {
             },
             () => [this.props.autofocus]
         );
+        useEffect(
+            () => {
+                if (this.props.onSelectionChange) {
+                    this.props.onSelectionChange(this.selectedPartners);
+                }
+            },
+            () => []
+        );
+    }
+
+    _getStateProp(propName) {
+        return this.props.state?.[propName] ?? this.state[propName];
+    }
+
+    _setStateProp(propName, value) {
+        if (this.props.state?.[propName] !== undefined) {
+            this.props.state[propName] = value;
+        } else {
+            this.state[propName] = value;
+        }
     }
 
     get selectablePartners() {
-        return this.props.state?.selectablePartners ?? this.state.selectablePartners;
+        return this._getStateProp("selectablePartners");
     }
 
     set selectablePartners(partners) {
-        if (this.props.state?.selectablePartners) {
-            this.props.state.selectablePartners = partners;
-        } else {
-            this.state.selectablePartners = partners;
-        }
+        this._setStateProp("selectablePartners", partners);
     }
 
     get selectedPartners() {
-        return this.props.state?.selectedPartners ?? this.state.selectedPartners;
+        return this.internalState.selectedOptions
+            .filter((option) => option.isPartner && option.partner)
+            .map((option) => option.partner);
     }
 
-    set selectedPartners(partners) {
-        if (this.props.state?.selectedPartners) {
-            this.props.state.selectedPartners = partners;
-        } else {
-            this.state.selectedPartners = partners;
-        }
+    get selectedEmails() {
+        return this.internalState.selectedOptions
+            .filter((option) => option.email)
+            .map((option) => option.email);
     }
 
     get searchStr() {
-        return this.props.state?.searchStr ?? this.state.searchStr;
+        return this._getStateProp("searchStr");
     }
 
     set searchStr(newSearchStr) {
-        if (this.props.state?.searchStr !== undefined) {
-            this.props.state.searchStr = newSearchStr;
-        } else {
-            this.state.searchStr = newSearchStr;
-        }
+        this._setStateProp("searchStr", newSearchStr);
+        this.internalState.search = newSearchStr;
     }
 
     get showingResultNarrowText() {
@@ -108,6 +136,49 @@ export class ChannelInvitation extends Component {
                 total_count: this.state.searchResultCount,
             }
         );
+    }
+
+    _buildOptions(partners, emails) {
+        return [
+            ...partners.map((partner) => ({
+                id: partner.id,
+                isPartner: true,
+                partner,
+                displayName: partner.name ?? "",
+                avatarUrl: partner.avatarUrl ?? "",
+            })),
+            ...emails.map((email) => ({
+                id: `email_${email}`,
+                isPartner: false,
+                email,
+                displayName: email,
+                avatarUrl: "",
+            })),
+        ];
+    }
+
+    get options() {
+        return this._buildOptions(this.selectablePartners, this.state.selectableEmails);
+    }
+
+    getOptionDisplayName(option) {
+        if (option.isPartner && option.partner) {
+            return option.partner.name ?? "";
+        }
+        return option.email ?? super.getOptionDisplayName(option);
+    }
+
+    getOptionAvatarUrl(option) {
+        return option.isPartner && option.partner
+            ? option.partner.avatarUrl ?? ""
+            : super.getOptionAvatarUrl(option);
+    }
+
+    getEmptyStateText() {
+        if (this.props.channel) {
+            return _t("No people found to invite.");
+        }
+        return _t("No user found.");
     }
 
     get searchPlaceholder() {
@@ -137,7 +208,7 @@ export class ChannelInvitation extends Component {
             this.props.channel?.thread
         );
         this.state.searchResultCount = results["count"];
-        const selectableEmails = this.state.selectedEmails.filter((addr) =>
+        const selectableEmails = this.selectedEmails.filter((addr) =>
             addr.includes(this.searchStr)
         );
         if (results.selectable_email) {
@@ -150,38 +221,14 @@ export class ChannelInvitation extends Component {
     }
 
     onInput() {
-        this.searchStr = this.inputRef.el.value;
+        const value = this.inputRef.el.value;
+        this.searchStr = value;
         this.debouncedFetchPartnersToInvite();
     }
 
-    onClickSelectablePartner(partner) {
-        if (partner.in(this.selectedPartners)) {
-            const index = this.selectedPartners.indexOf(partner);
-            if (index !== -1) {
-                this.selectedPartners.splice(index, 1);
-            }
-            return;
-        }
-        this.selectedPartners.push(partner);
-    }
-
-    onClickSelectableEmail(email) {
-        const index = this.state.selectedEmails.indexOf(email);
-        if (index !== -1) {
-            this.state.selectedEmails.splice(index, 1);
-            return;
-        }
-        this.state.selectedEmails.push(email);
-    }
-
-    onClickSelectedPartner(partner) {
-        const index = this.selectedPartners.indexOf(partner);
-        this.selectedPartners.splice(index, 1);
-    }
-
-    onClickSelectedEmail(email) {
-        const index = this.state.selectedEmails.indexOf(email);
-        this.state.selectedEmails.splice(index, 1);
+    clearSearch() {
+        this.searchStr = "";
+        this.debouncedFetchPartnersToInvite();
     }
 
     onFocusInvitationLinkInput(ev) {
@@ -222,16 +269,15 @@ export class ChannelInvitation extends Component {
                 })
             );
         }
-        if (this.state.selectedEmails.length) {
+        if (this.selectedEmails.length) {
             invitePromises.push(
                 this.orm.call("discuss.channel", "invite_by_email", [this.props.channel.id], {
-                    emails: this.state.selectedEmails,
+                    emails: this.selectedEmails,
                 })
             );
         }
         await Promise.all(invitePromises);
-        this.state.selectedEmails = [];
-        this.state.selectedPartners = [];
+        this.internalState.selectedOptions = [];
         this.props.close?.();
     }
 
