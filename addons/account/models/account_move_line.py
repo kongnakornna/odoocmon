@@ -1657,12 +1657,7 @@ class AccountMoveLine(models.Model):
     @api.model
     def default_get(self, fields):
         defaults = super().default_get(fields)
-        quick_encode_suggestion = self.env.context.get('quick_encoding_vals')
-        if quick_encode_suggestion and self.env.context.get('default_display_type') not in ('line_section', 'line_subsection', 'line_note'):
-            defaults['account_id'] = quick_encode_suggestion['account_id']
-            defaults['price_unit'] = quick_encode_suggestion['price_unit']
-            defaults['tax_ids'] = [Command.set(quick_encode_suggestion['tax_ids'])]
-        elif (journal := self.env['account.journal'].browse(self.env.context.get('journal_id'))) and journal.default_account_id:
+        if (journal := self.env['account.journal'].browse(self.env.context.get('journal_id'))) and journal.default_account_id:
             defaults['account_id'] = journal.default_account_id
         return defaults
 
