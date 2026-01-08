@@ -37,6 +37,13 @@ export class CustomerDisplayPosAdapter {
             });
     }
 
+    formatSleepModeData(pos) {
+        this.data = {
+            currentScreen: pos.router.state.current,
+            companyID: pos.company.id,
+        };
+    }
+
     formatOrderData(order) {
         this.currency = order.currency;
         this.data = {
@@ -47,6 +54,7 @@ export class CustomerDisplayPosAdapter {
             paymentLines: order.payment_ids.map((pl) => this.getPaymentData(pl)),
             lines: order.lines.map((l) => this.getOrderlineData(l)),
             qrPaymentData: this.getQrPaymentData(order),
+            currentScreen: order.getCurrentScreenData()?.name,
         };
     }
 
