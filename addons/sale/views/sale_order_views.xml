@@ -531,7 +531,6 @@
                                     required="not display_type and not is_downpayment"
                                     force_save="1"
                                     context="{
-                                        'partner_id': parent.partner_id,
                                         'quantity': product_uom_qty,
                                         'pricelist': parent.pricelist_id,
                                         'uom':product_uom,
@@ -550,7 +549,6 @@
                                     readonly="id and not product_updatable"
                                     required="not display_type and not is_downpayment"
                                     context="{
-                                        'partner_id': parent.partner_id,
                                         'quantity': product_uom_qty,
                                         'pricelist': parent.pricelist_id,
                                         'uom':product_uom,
