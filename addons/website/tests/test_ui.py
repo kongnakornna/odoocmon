@@ -778,3 +778,17 @@ class TestUi(odoo.tests.HttpCase):
 
     def test_website_custom_colors_picking(self):
         self.start_tour('/', 'website_custom_colors_picking', login='admin')
+
+    def test_background_color_gradient_precedence(self):
+        # Set CC1 to use a gradient, select it for the header
+        # Then select another gradient from header's background color
+        self.env['web_editor.assets'].make_scss_customization(
+            '/website/static/src/scss/options/user_values.scss',
+            {
+                'o-cc1-bg-gradient': 'linear-gradient(rgb(0, 0, 0), rgb(1, 1, 1))',
+                'o-cc1-bg': 'null',
+                'menu': '1',
+                'menu-gradient': 'linear-gradient(rgb(2, 2, 2), rgb(3, 3, 3))',
+            },
+        )
+        self.start_tour('/', 'background_color_gradient_precedence', login='admin')

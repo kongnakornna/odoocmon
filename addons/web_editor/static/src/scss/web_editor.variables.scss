@@ -412,7 +412,11 @@ $o-color-extras-nesting-selector: '&, .o_colored_level &';
         @extend .o_cc;
         @extend .o_cc#{$-related-color};
     } @else {
-        @include o-bg-color(o-color($-related-color), $with-extras: $with-extras, $background: $background, $important: false);
+        $-color: o-color($-related-color);
+        @if $-color {
+            background-image: none;
+        }
+        @include o-bg-color($-color, $with-extras: $with-extras, $background: $background, $important: false);
     }
 }
 
