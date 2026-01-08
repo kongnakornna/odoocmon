@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+    <t t-name="hr.EmployeeHelper">
+        <t t-if="showHelper">
+            <t t-if="showSearchNoResults">
+                <HrEmployeeSearchHelper />
+            </t>
+            <t t-elif="showRegularHelper">
+                <HrEmployeeRegularHelper showCreate="regularHelperShowCreate" />
+            </t>
+            <t t-elif="showOnboardingHelper">
+                <t t-if="showOnboardingLoadSample">
+                    <HrEmployeeAdminOnboardingHelper />
+                </t>
+                <t t-else="">
+                    <HrEmployeeOnboardingHelper regularHelperShowCreate="regularHelperShowCreate" />
+                </t>
+            </t>
+        </t>
+    </t>
+</odoo>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+    <t t-name="hr.EmployeeKanbanRenderer" t-inherit="web.KanbanRenderer" t-inherit-mode="primary">
+        <xpath expr="//div[hasclass('o_kanban_renderer')]" position="attributes">
+            <attribute name="t-if">hideHelper</attribute>
+        </xpath>
+        <xpath expr="." position="inside">
+            <HrEmployeeNoContentHelperView helperState="getHelperState" />
+        </xpath>
+    </t>
+</odoo>

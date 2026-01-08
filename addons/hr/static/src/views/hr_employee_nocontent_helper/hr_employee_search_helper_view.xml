@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+    <t t-name="hr.EmployeeSearchHelper">
+        <div class="o_view_nocontent">
+            <div class="o_nocontent_help">
+                <p class="o_view_nocontent_neutral_face mb-2">
+                    No employees were found
+                </p><p>
+                    Perhaps you made a mistake in your search
+                </p>
+            </div>
+        </div>
+    </t>
+</odoo>
