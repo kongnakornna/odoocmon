@@ -128,7 +128,7 @@ class AccountTax(models.Model):
         'account_tax_filiation_rel', 'parent_tax', 'child_tax',
         check_company=True,
         string='Children Taxes')
-    sequence = fields.Integer(required=True, default=1,
+    sequence = fields.Integer(required=True, default=100,
         help="The sequence field is used to define order in which the tax lines are applied.")
     amount = fields.Float(required=True, digits=(16, 4), default=0.0, tracking=True)
     description = fields.Html(string='Description', translate=html_translate)
