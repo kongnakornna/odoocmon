@@ -170,6 +170,9 @@
                     <filter string="Expenses" name="expensesacc" domain="[('internal_group','=', 'expense')]"/>
                     <filter string="Fixed Assets" name="type_asset_fixed" domain="[('account_type', '=', 'asset_fixed')]" invisible="True"/>
                     <filter string="Frequent Expenses" name="type_expense" domain="[('account_type', '=', 'expense')]" invisible="True"/>
+                    <filter string="My Activities" name="filter_activities_my" domain="[('activity_user_id', '=', uid)]" invisible="True"/>
+                    <filter string="Late Activities" name="activities_overdue" domain="[('my_activity_date_deadline', '&lt;', 'today')]" invisible="True"/>
+                    <filter string="Today Activities" name="activities_today" domain="[('my_activity_date_deadline', '=', 'today')]" invisible="True"/>
                     <separator/>
                     <filter string="Account with Entries" name="used" domain="[('used', '=', True)]"/>
                     <filter string="Inactive Accounts" name="inactiveacc" domain="[('active', '=', False)]"/>
