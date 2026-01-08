@@ -6,26 +6,31 @@
             <field name="model">crm.merge.opportunity</field>
             <field name="arch" type="xml">
                 <form string="Merge Leads/Opportunities">
-                    <group string="Assign opportunities to">
-                        <field name="user_id" class="oe_inline" widget="many2one_avatar_user" domain="[('share', '=', False)]"/>
-                        <field name="team_id" class="oe_inline" context="{'kanban_view_ref': 'sales_team.crm_team_view_kanban'}"/>
+                    <group>
+                        <group>
+                            <field name="user_id" class="oe_inline" widget="many2one_avatar_user" domain="[('share', '=', False)]" string="Reassign To"/>
+                        </group>
+                        <group>
+                            <field name="team_id" class="oe_inline" context="{'kanban_view_ref': 'sales_team.crm_team_view_kanban'}"/>
+                        </group>
                     </group>
-                    <field name="opportunity_ids" nolabel="1">
+                    <field name="opportunity_ids" nolabel="1" context="{'list_view_ref': 'crm.crm_lead_list_view_simple'}">
                         <list>
                             <field name="create_date"/>
-                            <field name="name"/>
+                            <field name="name" string="Title"/>
                             <field name="type" optional="hide"/>
                             <field name="contact_name" optional="show"/>
                             <field name="email_from" optional="show"/>
                             <field name="phone" class="o_force_ltr" optional="hide"/>
-                            <field name="stage_id"/>
                             <field name="user_id" widget="many2one_avatar_user"/>
+                            <field name="stage_id_color" column_invisible="1"/>
+                            <field name="stage_id" widget="badge" options="{'color_field': 'stage_id_color'}"/>
                             <field name="team_id" optional="hide"/>
                         </list>
                     </field>
                     <footer>
                         <button name="action_merge" type="object" string="Merge" class="btn-primary" data-hotkey="q"/>
-                        <button string="Cancel" class="btn-secondary" special="cancel" data-hotkey="x"/>
+                        <button string="Discard" class="btn-secondary" special="cancel" data-hotkey="x"/>
                     </footer>
                 </form>
             </field>

@@ -16,13 +16,35 @@ class EventEvent(models.Model):
 
     @api.depends('lead_ids')
     def _compute_lead_count(self):
-        lead_data = self.env['crm.lead']._read_group(
+        lead_data = self.env['crm.lead'].with_context(active_test=False)._read_group(
             [('event_id', 'in', self.ids)],
             ['event_id'], ['__count'],
         )
         mapped_data = {event.id: count for event, count in lead_data}
         for event in self:
             event.lead_count = mapped_data.get(event.id, 0)
+
+    def action_view_leads(self):
+        action = self.env['ir.actions.act_window']._for_xml_id('crm.crm_lead_opportunities')
+        action['domain'] = [('event_id', '=', self.id)]
+        action['context'] = {
+            'search_default_filter_won': 1,
+            'search_default_filter_ongoing': 1,
+            'search_default_filter_lost': 1,
+            'active_test': False,
+        }
+
+        # If only one lead, open form view directly, otherwise open the list view
+        if self.lead_count == 1:
+            lead = self.env['crm.lead'].with_context(active_test=False).search(
+                [('event_id', '=', self.id)], limit=1
+            )
+            action['views'] = [(False, 'form')]
+            action['res_id'] = lead.id
+        else:
+            action['views'] = sorted(action['views'], key=lambda view: view[1] != 'list')
+
+        return action
 
     def action_generate_leads(self, event_lead_rules=False):
         """ Re-generate leads based on event.lead.rules.

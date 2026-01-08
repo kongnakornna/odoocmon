@@ -26,12 +26,13 @@ class CrmLead2opportunityPartner(models.TransientModel):
         return result
 
     name = fields.Selection([
-        ('convert', 'Convert to opportunity'),
-        ('merge', 'Merge with existing opportunities')
+        ('convert', 'Convert to opportunities'),
+        ('convert_and_merge', 'Convert & Merge')
     ], 'Conversion Action', compute='_compute_name', readonly=False, store=True, compute_sudo=False)
     action = fields.Selection([
-        ('create', 'Create a new customer'),
-        ('exist', 'Link to an existing customer'),
+        ('create', 'Link to new new/matching customer(s)'),
+        ('do_not_link', 'Do not link to customers'),
+        ('exist', 'Link to specific customer'),
     ], string='Related Customer', compute='_compute_action',
     precompute=True, readonly=False, required=True, store=True, compute_sudo=False)
     lead_id = fields.Many2one('crm.lead', 'Associated Lead', required=True)
@@ -60,7 +61,7 @@ class CrmLead2opportunityPartner(models.TransientModel):
     def _compute_name(self):
         for convert in self:
             if not convert.name:
-                convert.name = 'merge' if convert.duplicated_lead_ids and len(convert.duplicated_lead_ids) >= 2 else 'convert'
+                convert.name = 'convert_and_merge' if convert.duplicated_lead_ids and len(convert.duplicated_lead_ids) >= 2 else 'convert'
 
     @api.depends('lead_id')
     def _compute_action(self):
@@ -112,6 +113,7 @@ class CrmLead2opportunityPartner(models.TransientModel):
             # setting user as void should not trigger a new team computation
             if not convert.user_id:
                 continue
+
             user = convert.user_id
             if convert.team_id and user in convert.team_id.member_ids | convert.team_id.user_id:
                 continue
@@ -122,7 +124,7 @@ class CrmLead2opportunityPartner(models.TransientModel):
             convert.team_id = team.id
 
     def action_apply(self):
-        if self.name == 'merge':
+        if self.name == 'convert_and_merge':
             result_opportunity = self._action_merge()
         else:
             result_opportunity = self._action_convert()
