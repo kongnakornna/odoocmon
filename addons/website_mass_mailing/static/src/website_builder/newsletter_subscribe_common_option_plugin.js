@@ -28,7 +28,13 @@ class NewsletterSubscribeCommonOptionPlugin extends Plugin {
                 dropIn: ".row.o_grid_mode",
             },
         ],
+        content_not_editable_selectors: ".js_subscribe_btn",
+        on_snippet_dropped_handlers: this.onSnippetDropped.bind(this),
     };
+    onSnippetDropped({ snippetEl }) {
+        // Make sure the subscribe button cannot be removed.
+        snippetEl.querySelector(".js_subscribe_btn")?.classList.add("oe_unremovable");
+    }
 }
 
 registry

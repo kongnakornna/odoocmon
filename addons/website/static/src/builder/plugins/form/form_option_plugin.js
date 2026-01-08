@@ -118,9 +118,6 @@ export class FormOptionPlugin extends Plugin {
             ) {
                 reasons.push(_t("You cannot duplicate this field."));
             }
-            if (el.classList.contains("s_website_form_submit")) {
-                reasons.push(_t("You can't duplicate the submit button of the form."));
-            }
         },
         remove_disabled_reason_providers: ({ el, reasons }) => {
             if (el.classList.contains("s_website_form_model_required")) {
@@ -129,9 +126,6 @@ export class FormOptionPlugin extends Plugin {
                         "This field is mandatory for this action. You cannot remove it. Try hiding it with the 'Visibility' option instead and add it a default value."
                     )
                 );
-            }
-            if (el.classList.contains("s_website_form_submit")) {
-                reasons.push(_t("You can't remove the submit button of the form"));
             }
         },
         builder_options: [FormOption, FormFieldOptionRedraw, WebsiteFormSubmitOption],
@@ -168,9 +162,8 @@ export class FormOptionPlugin extends Plugin {
             SetRequirementComparatorAction,
             SetMultipleFilesAction,
         },
-        content_not_editable_selectors: ".s_website_form form",
+        content_not_editable_selectors: ".s_website_form form, .s_website_form_send",
         content_editable_selectors: [
-            ".s_website_form_send",
             ".s_website_form_field_description",
             ".s_website_form_recaptcha",
             ".row > div:not(.s_website_form_field, .s_website_form_submit, .s_website_form_field *, .s_website_form_submit *)",
@@ -749,6 +742,11 @@ export class FormOptionPlugin extends Plugin {
      * @param {HTMLElement} params.snippetEl - The dropped snippet element.
      */
     async onSnippetDropped({ snippetEl }) {
+        // Make sure the submit button is not animable and cannot be removed.
+        snippetEl
+            .querySelector(".s_website_form_send")
+            ?.classList.add("o_not-animable", "oe_unremovable");
+        snippetEl.querySelector(".s_website_form_submit")?.classList.add("oe_unremovable");
         // Re-render the fields to ensure each field gets a unique ID.
         await this.rerenderFieldsInElement(snippetEl);
     }

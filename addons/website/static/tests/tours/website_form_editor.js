@@ -544,32 +544,6 @@ registerWebsitePreviewTour(
             trigger: ":iframe .s_website_form_send",
             run: "click",
         },
-        {
-            content: "Click on Edit Link in Popover",
-            trigger: ".o-we-linkpopover .o_we_edit_link",
-            run: "click",
-        },
-        {
-            content: "Change button's style",
-            trigger: ".o-we-linkpopover select[name='link_type']",
-            run: "select custom",
-        },
-        {
-            trigger: ".o-we-linkpopover select[name=link_style_shape]",
-            run: "select rounded-circle",
-        },
-        {
-            trigger: ".o-we-linkpopover select[name='link_style_size']",
-            run: "select sm",
-        },
-        {
-            trigger: ".o-we-linkpopover .o_we_apply_link",
-            run: "click",
-        },
-        {
-            content: "Check the resulting button",
-            trigger: ":iframe .s_website_form_send.btn.btn-sm.btn-custom.rounded-circle",
-        },
         // Add a default value to a auto-fillable field.
         ...selectFieldByLabel("Your Name"),
         {
