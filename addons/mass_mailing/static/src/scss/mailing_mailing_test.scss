@@ -1,0 +1,19 @@
+.o_email_input_small {
+    max-height: 24px;
+    margin-bottom: 0 !important;
+    div {
+        max-height: 100% !important;
+        .o_input {
+            overflow: hidden;
+            white-space: nowrap;
+            min-width: 300px;
+            max-height: 100%;
+            border: none;
+        }
+    }
+}
+
+.test_btn {
+    max-height: 24px;
+    min-width: fit-content;
+}

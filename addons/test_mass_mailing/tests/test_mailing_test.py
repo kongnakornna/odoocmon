@@ -38,9 +38,12 @@ class TestMailingTest(TestMassMailCommon):
     @mute_logger('odoo.addons.mail.models.mail_render_mixin')
     def test_mailing_test_button(self):
         mailing = self.test_mailing_bl.with_env(self.env)
+        model = mailing.mailing_model_real
+        record = self.env[model].search([], limit=1)
         mailing_test = self.env['mailing.mailing.test'].create({
             'email_to': 'test@test.com',
             'mass_mailing_id': mailing.id,
+            'preview_record_ref': f'{model},{record.id}',
         })
 
         with self.mock_mail_gateway():
@@ -48,7 +51,6 @@ class TestMailingTest(TestMassMailCommon):
 
         # not great but matches send_mail_test, maybe that should be a method
         # on mailing_test?
-        record = self.env[mailing.mailing_model_real].search([], limit=1)
         first_child = lxml.html.fromstring(self._mails.pop()['body']).xpath('//body/*[1]')[0]
         self.assertEqual(first_child.tag, 'div')
         self.assertIn('display:none', first_child.get('style'),
@@ -86,9 +88,12 @@ class TestMailingTest(TestMassMailCommon):
         This also checks that other links containing the /view route aren't replaced along the way.
         """
         mailing = self.test_mailing_bl.with_env(self.env)
+        model = mailing.mailing_model_real
+        record = self.env[model].search([], limit=1)
         mailing_test = self.env['mailing.mailing.test'].create({
             'email_to': 'test@test.com',
             'mass_mailing_id': mailing.id,
+            'preview_record_ref': f'{model},{record.id}',
         })
         # Test if link snippets are correctly converted
         mailing.write({
@@ -124,15 +129,18 @@ class TestMailingTest(TestMassMailCommon):
             'body_html': '<p>Hello {{ object.name }} <t t-out="object.name"/></p>',
             'subject': 'Subject {{ object.name }} <t t-out="object.name"/>',
         })
+        model = mailing.mailing_model_real
+        record = self.env[model].search([], limit=1)
         mailing_test = self.env['mailing.mailing.test'].create({
             'email_to': 'test@test.com',
             'mass_mailing_id': mailing.id,
+            'preview_record_ref': f'{model},{record.id}',
         })
 
         with self.mock_mail_gateway():
             mailing_test.send_mail_test()
 
-        expected_test_record = self.env[mailing.mailing_model_real].search([], limit=1)
+        expected_test_record = record
         self.assertEqual(expected_test_record, self.test_records[0], 'Should take first found one')
         expected_subject = f'Subject {expected_test_record.name} <t t-out="object.name"/>'
         expected_body = 'Hello {{ object.name }}' + f' {expected_test_record.name}'

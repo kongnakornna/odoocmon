@@ -113,6 +113,24 @@ export class MassMailingIframe extends Component {
             });
             this.setupBasicEditor();
         }
+        if (this.props.withBuilder && !this.props.readonly) {
+            // config for observer
+            const config = { attributes: true, attributeFilter: ["class"] };
+
+            const handleOverlayButtonsVisibility = () => {
+                const isModalOpen = document.body.classList.contains("modal-open");
+                if (isModalOpen) {
+                    this.editor?.shared.overlayButtons?.hideOverlayButtonsUi();
+                } else {
+                    this.editor?.shared.overlayButtons?.showOverlayButtonsUi();
+                }
+            };
+            // mutation observer to observe if modal is opened/closed
+            const observer = new MutationObserver(handleOverlayButtonsVisibility);
+            this.modalObserver = observer;
+            const targetNode = document.body;
+            observer.observe(targetNode, config);
+        }
         const iframeResize = () => {
             const iframe = this.iframeRef.el;
             if (this.state.isMobile) {
@@ -227,6 +245,9 @@ export class MassMailingIframe extends Component {
         onWillUnmount(() => {
             if (this.htmlResizeObserver) {
                 this.htmlResizeObserver.disconnect();
+            }
+            if (this.modalObserver) {
+                this.modalObserver.disconnect();
             }
         });
     }

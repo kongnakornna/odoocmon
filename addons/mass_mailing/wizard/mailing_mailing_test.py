@@ -3,7 +3,7 @@
 
 from markupsafe import Markup
 
-from odoo import _, fields, models, tools
+from odoo import _, api, fields, models, tools
 from odoo.tools.misc import file_open
 
 
@@ -23,9 +23,48 @@ class MailingMailingTest(models.TransientModel):
             ('create_uid', '=', self.env.uid),
         ], order='create_date desc', limit=1).email_to or self.env.user.email_formatted
 
+    def _get_model_selection(self):
+        result = self.env['ir.model'].sudo().search([('is_mailing_enabled', '=', True)])
+        return [(model.model, model.name) for model in result]
+
+    def _default_preview_record_ref(self):
+        mailing = self.env.context.get('default_mass_mailing_id')
+        if not mailing:
+            return False
+        mailing = self.env['mailing.mailing'].browse(mailing)
+        model = mailing.mailing_model_real
+        res = self.env[model].search([], limit=1)
+        return f'{model},{res.id}' if res else False
+
     email_to = fields.Text(string='Recipients', required=True,
                            help='Carriage-return-separated list of email addresses.', default=_default_email_to)
     mass_mailing_id = fields.Many2one('mailing.mailing', string='Mailing', required=True, ondelete='cascade')
+    email_from = fields.Char(string='From', compute='_compute_mailing_preview')
+    subject = fields.Char(string='Subject', compute='_compute_mailing_preview')
+    body_html = fields.Html(string='Preview Body', compute='_compute_mailing_preview', sanitize='email_outgoing')
+    preview_record_ref = fields.Reference(string='Preview for', selection=_get_model_selection, default=_default_preview_record_ref)
+
+    @api.depends('mass_mailing_id', 'preview_record_ref')
+    def _compute_mailing_preview(self):
+        for record in self:
+            mailing = record.mass_mailing_id
+            composer_values = {
+                'composition_mode': 'mass_mail',
+                'model': mailing.mailing_model_real,
+                'email_from': mailing.email_from,
+                'subject': mailing.subject,
+                'body': mailing.body_html,
+            }
+            if record.preview_record_ref:
+                composer = self.env['mail.compose.message'].new(composer_values)
+                mail_values = composer._prepare_mail_values(record.preview_record_ref.ids)[record.preview_record_ref.id]
+                record.email_from = mail_values['email_from']
+                record.subject = mail_values['subject']
+                record.body_html = mail_values['body_html']
+            else:
+                record.email_from = mailing.email_from
+                record.subject = mailing.subject
+                record.body_html = mailing.body_html
 
     def send_mail_test(self):
         self.ensure_one()
@@ -36,7 +75,7 @@ class MailingMailingTest(models.TransientModel):
         mails_sudo = self.env['mail.mail'].sudo()
         valid_emails = []
         invalid_candidates = []
-        for candidate in self.email_to.splitlines():
+        for candidate in self.email_to.split(","):
             test_email = tools.email_split(candidate)
             if test_email:
                 valid_emails.append(test_email[0])
@@ -44,9 +83,8 @@ class MailingMailingTest(models.TransientModel):
                 invalid_candidates.append(candidate)
 
         mailing = self.mass_mailing_id
-        record = self.env[mailing.mailing_model_real].search([], limit=1)
-
-        # If there is atleast 1 record for the model used in this mailing, then we use this one to render the template
+        # Use the selected preview record to render the template for the test mailing.
+        record = self.preview_record_ref
         # Downside: Qweb syntax is only tested when there is atleast one record of the mailing's model
         if record:
             # Returns a proper error if there is a syntax error with Qweb
@@ -88,12 +126,14 @@ class MailingMailingTest(models.TransientModel):
         mails_sudo.with_context({'mailing_test_mail': True}).send()
 
         notification_messages = []
+        success_count = 0
         if invalid_candidates:
             notification_messages.append(
                 _('Mailing addresses incorrect: %s', ', '.join(invalid_candidates)))
 
         for mail_sudo in mails_sudo:
             if mail_sudo.state == 'sent':
+                success_count += 1
                 notification_messages.append(
                     _('Test mailing successfully sent to %s', mail_sudo.email_to))
             elif mail_sudo.state == 'exception':
@@ -110,4 +150,24 @@ class MailingMailingTest(models.TransientModel):
                 [Markup('<li>%s</li>') % notification_message for notification_message in notification_messages]
             ))
 
-        return True
+        total = len(valid_emails) + len(invalid_candidates)
+        failed_count = total - success_count
+        if failed_count > 0:
+            notif_message = _(
+                'Test mailing successfully sent to %(success)s recipients, and %(failed)s failed.',
+                success=success_count, failed=failed_count,
+            )
+        else:
+            notif_message = _(
+                'Test mailing successfully sent to %(success)s recipients.',
+                success=success_count,
+            )
+
+        return {
+            'type': 'ir.actions.client',
+            'tag': 'display_notification',
+            'params': {
+                'type': 'info',
+                'message': notif_message,
+            },
+        }
