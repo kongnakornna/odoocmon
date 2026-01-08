@@ -3,6 +3,7 @@ import {
     contains,
     defineMailModels,
     insertText,
+    mockPermissionsPrompt,
     openDiscuss,
     setupChatHub,
     start,
@@ -241,4 +242,14 @@ test("Invite sidebar action has the correct title for group chats", async () => 
     await click("button[title='Chat Actions']");
     await click(".o-dropdown-item", { text: "Invite People" });
     await contains(".modal-title", { text: "Mitchell Admin and Demo" });
+});
+
+test("invite input not focused when there is an active dialog", async () => {
+    await startServer();
+    mockPermissionsPrompt();
+    await start();
+    await openDiscuss();
+    await click("button[title='New Meeting']");
+    await contains(".o-discuss-ChannelInvitation-search");
+    await contains("button:focus", { text: "Use Camera" });
 });
