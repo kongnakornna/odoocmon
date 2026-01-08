@@ -128,7 +128,11 @@ export const WebsiteRoot = publicRootData.PublicRoot.extend({
                     this._gmapAPILoading = false;
                     return;
                 }
-                await loadJS(`https://maps.googleapis.com/maps/api/js?v=3.exp&libraries=places&callback=odoo_gmap_api_post_load&key=${encodeURIComponent(key)}`);
+                await loadJS(
+                    `https://maps.googleapis.com/maps/api/js?v=3.exp&libraries=places&loading=async&callback=odoo_gmap_api_post_load&key=${encodeURIComponent(
+                        key
+                    )}`
+                );
             });
         }
         return this._gmapAPILoading;
