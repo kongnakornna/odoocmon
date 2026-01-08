@@ -87,6 +87,11 @@ class StockMove(models.Model):
         distinct_fields.append('sale_line_id')
         return distinct_fields
 
+    def _prepare_merge_move_defaults(self, transfer):
+        defaults = super()._prepare_merge_move_defaults(transfer)
+        defaults['sale_line_id'] = transfer.move_ids.sale_line_id.id
+        return defaults
+
     def _get_related_invoices(self):
         """ Overridden from stock_account to return the customer invoices
         related to this stock move.
