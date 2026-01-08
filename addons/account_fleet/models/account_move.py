@@ -54,6 +54,8 @@ class AccountMoveLine(models.Model):
     vehicle_id = fields.Many2one('fleet.vehicle', string='Vehicle', index='btree_not_null')
     # used to decide whether the vehicle_id field is editable
     need_vehicle = fields.Boolean(compute='_compute_need_vehicle')
+    # used to decide whether to display vehicle_id field under account_id
+    is_vehicle_account = fields.Boolean(related='account_id.is_vehicle_account', string="Is Vehicle Account")
     vehicle_log_service_ids = fields.One2many(export_string_translation=False,
         comodel_name='fleet.vehicle.log.services', inverse_name='account_move_line_id')  # One2one
 
