@@ -29,9 +29,12 @@ export class QuantityButtons extends Component {
     /**
      * Set the quantity to a specified value.
      *
-     * @param {Event} event The quantity input's `on change` event, containing the new quantity.
+     * @param {Event} event The quantity input's `on input` event, containing the new quantity.
      */
     async setQuantity(event) {
+        if (!event.target.value) {
+            return; // Don't overwrite empty input
+        }
         const quantity = parseFloat(event.target.value);
         const didUpdateQuantity = await this.props.setQuantity(isNaN(quantity) ? 0 : quantity);
         // If the quantity wasn't updated, the component won't rerender, and the input will display
