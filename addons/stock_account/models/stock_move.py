@@ -169,8 +169,8 @@ class StockMove(models.Model):
         moves_in._set_value()
         moves._create_account_move()
         # Update standard price on outgoing fifo products
-        moves_out.product_id.filtered(lambda p: p.cost_method == 'fifo')._update_standard_price()
-        (moves_in | moves_out).sudo()._create_analytic_move()
+        moves_out.exists().product_id.filtered(lambda p: p.cost_method == 'fifo')._update_standard_price()
+        (moves_in | moves_out).exists().sudo()._create_analytic_move()
         return moves
 
     def _create_account_move(self):
