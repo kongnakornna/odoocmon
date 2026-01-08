@@ -68,6 +68,9 @@
         outline-color: map-get($theme-colors, 'primary');
     }
 
+    &:where(:has(input:focus-visible)) {
+        box-shadow: $focus-ring-box-shadow;
+    }
 
     &.custom_value {
         background-image: linear-gradient(to bottom right, #FF0000, #FFF200, #1E9600);
@@ -84,15 +87,19 @@
 }
 
 .css_attribute_thumbnail {
-    border: 1px solid var(--o-border-color);
-    border-radius: MIN(var(--o-wsale-product-image-radius), var(--border-radius)) !important;
+    box-sizing: content-box;
+    border: $border-width * 5 solid $body-bg;
+    border-radius: MIN(var(--o-wsale-product-image-radius), var(--border-radius));
     outline: $border-width solid $border-color;
-    aspect-ratio: var(--o-wsale-product-image-ratio, 1);
+    aspect-ratio: var(--o-wsale-product-image-ratio);
     width: 64px;
-    height: auto;
 
     &:hover, &.active {
-      outline-color: map-get($theme-colors, 'primary');
+        outline-color: $primary;
+    }
+
+    &:where(:has(input:focus-visible)) {
+        box-shadow: $focus-ring-box-shadow;
     }
 }
 
