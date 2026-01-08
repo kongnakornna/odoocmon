@@ -469,9 +469,26 @@ class SaleOrder(models.Model):
 
     @api.depends('partner_id')
     def _compute_payment_term_id(self):
+        default_payment_term_id = self.env['ir.default']._get(
+            model_name=self._name,
+            field_name='payment_term_id',
+        )
+        # Payment terms can be company-specific or shared (company_id = False)
+        payment_term_company = self.env['account.payment.term'].browse(
+            default_payment_term_id
+        ).company_id if default_payment_term_id else False
+
         for order in self:
             order = order.with_company(order.company_id)
-            order.payment_term_id = order.partner_id.property_payment_term_id
+            order.payment_term_id = (
+                order.partner_id.property_payment_term_id
+                or (
+                    # Accept it if it is either shared (no company) or belongs to the current company
+                    (not payment_term_company or payment_term_company == order.company_id)
+                    and default_payment_term_id
+                    or False
+                )
+            )
 
     @api.depends('partner_id', 'company_id')
     def _compute_preferred_payment_method_line_id(self):
