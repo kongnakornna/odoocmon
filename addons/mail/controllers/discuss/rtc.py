@@ -6,7 +6,22 @@ from werkzeug.exceptions import NotFound
 from odoo import http
 from odoo.http import request
 from odoo.tools import file_open
-from odoo.addons.mail.tools.discuss import add_guest_to_context, Store
+from odoo.addons.mail.tools.discuss import add_guest_to_context, get_derived_sfu_key, Store
+from odoo.addons.mail.tools.jwt import verify, Algorithm
+
+
+def _check_jwt(request, channel_id):
+    jwt = request.httprequest.headers.get("Authorization").split(" ")[1]
+    if not jwt:
+        raise NotFound()
+    channel = request.env["discuss.channel"].sudo().browse(channel_id)
+    if not channel:
+        raise NotFound()
+    sfu_key = get_derived_sfu_key(request.env, channel.id)
+    try:
+        return verify(jwt, sfu_key, algorithm=Algorithm.HS256)
+    except ValueError:
+        raise NotFound()
 
 
 class RtcController(http.Controller):
@@ -145,3 +160,44 @@ class RtcController(http.Controller):
             fields_params={"added": rtc_updates[0], "removed": rtc_updates[1]},
         )
         return store.get_result()
+
+    def _get_recording_destination(self, channel_id):
+        """Save the recording, to be overriden by (cloud) storage modules"""
+        return ""
+
+    # TODO check cors/csrf
+    @http.route(
+        "/mail/rtc/recording/<int:channel_id>/transcription",
+        type="http",
+        auth="public",
+        methods=["POST"],
+        cors="*",
+        csrf=False,
+    )
+    def transcription(self, channel_id):
+        """"""
+        claims = _check_jwt(request, channel_id)
+        folder_name = claims.get("sub")
+        # TODO should be used when giving the transcription to the SFU so that the SFU knows which file it is
+        return request.make_json_response(
+            {
+                "processed_for": folder_name,  # TODO should return the transcription file
+            },
+            status=200,
+        )
+
+    @http.route(
+        "/mail/rtc/recording/<int:channel_id>/routing",
+        type="http",
+        auth="public",
+        cors="*",
+    )
+    def get_routing(self, channel_id):
+        _check_jwt(request, channel_id)
+        url = self._get_recording_destination(channel_id)
+        return request.make_json_response(
+            {
+                "destination": url,
+            },
+            status=200,
+        )

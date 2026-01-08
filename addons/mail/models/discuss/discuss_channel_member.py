@@ -2,7 +2,6 @@
 
 import logging
 import requests
-import uuid
 from datetime import timedelta
 from markupsafe import Markup
 
@@ -450,10 +449,15 @@ class DiscussChannelMember(models.Model):
                 "_store_rtc_update_fields",
                 fields_params={"added": rtc_updates[0], "removed": rtc_updates[1]},
             )
+            is_partner = bool(rtc_session.partner_id)
+            has_sfu = bool(discuss.get_sfu_url(self.env))
+            permissions = discuss.get_recording_permissions()
             store.add_singleton_values(
                 "Rtc",
                 lambda res: (
                     res.attr("iceServers", ice_servers or False),
+                    res.attr("canRecord", has_sfu and permissions["recording"] and is_partner),
+                    res.attr("canRecordVideo", has_sfu and permissions["videoRecording"] and is_partner),
                     res.one("localSession", "_store_rtc_session_fields", value=rtc_session),
                     res.attr("serverInfo", self._get_rtc_server_info(rtc_session, ice_servers)),
                 ),
@@ -462,22 +466,23 @@ class DiscussChannelMember(models.Model):
             self._rtc_invite_members()
 
     def _join_sfu(self, ice_servers=None, force=False):
-        if len(self.channel_id.rtc_session_ids) < SFU_MODE_THRESHOLD and not force:
+        session_count = len(self.channel_id.rtc_session_ids)
+        if session_count < 2:
+            return  # cant join a SFU when alone
+        if session_count < SFU_MODE_THRESHOLD and not force:
             if self.channel_id.sfu_channel_uuid:
                 self.channel_id.sfu_channel_uuid = None
                 self.channel_id.sfu_server_url = None
             return
-        elif self.channel_id.sfu_channel_uuid and self.channel_id.sfu_server_url:
+        if self.channel_id.sfu_channel_uuid and self.channel_id.sfu_server_url:
             return
         sfu_server_url = discuss.get_sfu_url(self.env)
         if not sfu_server_url:
             return
-        sfu_local_key = self.env["ir.config_parameter"].sudo().get_str("mail.sfu_local_key")
-        if not sfu_local_key:
-            sfu_local_key = str(uuid.uuid4())
-            self.env["ir.config_parameter"].sudo().set_str("mail.sfu_local_key", sfu_local_key)
+        channel_key = discuss.get_derived_sfu_key(self.env, self.channel_id.id)
+
         json_web_token = jwt.sign(
-            {"iss": f"{self.get_base_url()}:channel:{self.channel_id.id}", "key": sfu_local_key},
+            {"iss": f"{self.get_base_url()}:channel:{self.channel_id.id}", "key": channel_key},
             key=discuss.get_sfu_key(self.env),
             ttl=30,
             algorithm=jwt.Algorithm.HS256,
@@ -486,6 +491,7 @@ class DiscussChannelMember(models.Model):
             response = requests.get(
                 sfu_server_url + "/v1/channel",
                 headers={"Authorization": "jwt " + json_web_token},
+                params={"recordingAddress": self._get_recording_address()},
                 timeout=3,
             )
             response.raise_for_status()
@@ -498,8 +504,15 @@ class DiscussChannelMember(models.Model):
         for session in self.channel_id.rtc_session_ids:
             session._bus_send(
                 "discuss.channel.rtc.session/sfu_hot_swap",
-                {"serverInfo": self._get_rtc_server_info(session, ice_servers, key=sfu_local_key)},
+                {"serverInfo": self._get_rtc_server_info(session, ice_servers, key=channel_key)},
             )
+
+    def _get_recording_address(self):
+        """
+        To be overriden by modules that implement recording and transcription processing
+        """
+        # return None (return route from the module that implements recording and transcription processing)
+        return f"{self.get_base_url()}/mail/rtc/recording/{self.channel_id.id}"
 
     def _get_rtc_server_info(self, rtc_session, ice_servers=None, key=None):
         sfu_channel_uuid = self.channel_id.sfu_channel_uuid
@@ -507,10 +520,16 @@ class DiscussChannelMember(models.Model):
         if not sfu_channel_uuid or not sfu_server_url:
             return None
         if not key:
-            key = self.env["ir.config_parameter"].sudo().get_str("mail.sfu_local_key")
+            key = discuss.get_derived_sfu_key(self.env, self.channel_id.id)
+            if not key:
+                return None
+        is_partner = bool(rtc_session.partner_id)
+        permissions = discuss.get_recording_permissions()
         claims = {
             "session_id": rtc_session.id,
+            "label": rtc_session.partner_id.name if is_partner else rtc_session.guest_id.name,
             "ice_servers": ice_servers,
+            "permissions": {"recording": permissions["recording"] and is_partner, "videoRecording": permissions["videoRecording"] and is_partner},
         }
         json_web_token = jwt.sign(claims, key=key, ttl=60 * 60 * 8, algorithm=jwt.Algorithm.HS256)  # 8 hours
         return {"url": sfu_server_url, "channelUUID": sfu_channel_uuid, "jsonWebToken": json_web_token}

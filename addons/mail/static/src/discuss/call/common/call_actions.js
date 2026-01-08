@@ -162,6 +162,28 @@ registerCallAction("share-screen", {
     sequenceGroup: 200,
     tags: ({ action }) => (action.isActive ? ACTION_TAGS.SUCCESS : undefined),
 });
+registerCallAction("record-call", {
+    condition: ({ channel, store }) =>
+        Boolean(store.rtc?.channel) &&
+        channel?.eq(store.rtc.channel) &&
+        store.rtc.canRecord &&
+        store.rtc.channel.rtc_session_ids.length > 1,
+    name: ({ store }) =>
+        store.rtc.recordingState.recording ? _t("Stop recording") : _t("Start recording"),
+    disabledCondition: ({ store }) => store.rtc?.isRequestingRecording,
+    isActive: ({ store }) => store.rtc?.recordingState.recording,
+    icon: ({ action }) => (action.isActive ? "fa fa-dot-circle-o" : "fa fa-circle text-danger"),
+    onSelected: ({ store }) => {
+        if (store.rtc.recordingState.recording) {
+            store.rtc.stopRecordingDebounce();
+        } else {
+            store.rtc.startRecordingDebounce({ transcription: true, video: true });
+        }
+    },
+    sequence: 50,
+    sequenceGroup: 200,
+});
+
 registerCallAction("fullscreen", {
     btnClass: ({ owner, channel }) =>
         attClassObjectToString({
