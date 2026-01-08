@@ -10,7 +10,14 @@ patch(PaymentScreen.prototype, {
         await super._finalizeValidation(...arguments);
         const order = this.currentOrder;
         // note: isSACompany guarantees order.is_to_invoice()
+<<<<<<< cf3b6826642f4be217c6d2a44612acb8e6278e30
         if (order.isSACompany() && order.finalized && order.l10n_sa_invoice_edi_state !== "sent") {
+||||||| 3056facc07024d02829bf2e27c9ee2f56695c99e
+        if (order.isSACompany && order.finalized && order.l10n_sa_invoice_edi_state !== "sent") {
+=======
+        // note: Skips entirely if journal is not onboarded or electronic invoicing is not selected
+        if (order.isSACompany && order.finalized && !order.l10n_sa_invoice_qr_code_str) {
+>>>>>>> 68d20a92975e1191f665f92720cbf295bee8edf3
             const orderError = _t("%s by going to Backend > Orders > Invoice", order.pos_reference);
             const href = `/odoo/customer-invoices/${this.currentOrder?.raw?.account_move}`;
             const link = markup`<a target="_blank" href=${href} class="text-info fw-bolder">${_t(
