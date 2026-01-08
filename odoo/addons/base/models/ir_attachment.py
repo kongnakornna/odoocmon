@@ -743,7 +743,7 @@ class IrAttachment(models.Model):
             elif datas:
                 values['raw'] = base64.b64decode(datas)
             else:
-                values['raw'] = b''
+                values['raw'] = values.get('db_datas', b'')
 
             values = self._check_contents(values)
             if raw := values.pop('raw'):
