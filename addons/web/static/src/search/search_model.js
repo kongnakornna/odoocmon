@@ -10,6 +10,8 @@ import { domainFromTree } from "@web/core/tree_editor/domain_from_tree";
 import { user } from "@web/core/user";
 import { groupBy, sortBy } from "@web/core/utils/arrays";
 import { deepCopy } from "@web/core/utils/objects";
+import { decodeDomainFromUrl } from "@web/core/utils/urls";
+import { router } from "@web/core/browser/router";
 import { SearchArchParser } from "./search_arch_parser";
 import {
     constructDateDomain,
@@ -320,12 +322,6 @@ export class SearchModel extends EventBus {
             this._createGroupOfDynamicFilters(dynamicFilters);
         }
 
-        const defaultFavoriteId = this._createGroupOfFavorites(this.irFilters || []);
-        const activateFavorite = "activateFavorite" in config ? config.activateFavorite : true;
-
-        // activate default search items (populate this.query)
-        this._activateDefaultSearchItems(activateFavorite ? defaultFavoriteId : null);
-
         // prepare search panel sections
 
         /** @type Map<number,Section> */
@@ -351,7 +347,65 @@ export class SearchModel extends EventBus {
             }
         }
 
+        const useUrlSearchParams = router.current.domain || router.current.groupBys;
+        if (useUrlSearchParams) {
+            this._activateSharedFilters();
+        } else {
+            const defaultFavoriteId = this._createGroupOfFavorites(this.irFilters || []);
+            const activateFavorite = "activateFavorite" in config ? config.activateFavorite : true;
+            // activate default search items (populate this.query)
+            this._activateDefaultSearchItems(activateFavorite ? defaultFavoriteId : null);
+        }
+
         this.blockNotification = false;
+    }
+
+    /* Create and activate filters based on the keys encoded in url params:
+     *  - Create and activate 1 "Shared" filter with complete url domain and context.
+     *  - Activate (and create if necessary) custom groupBys.
+     *  - orderBy if present in url params.
+     */
+    _activateSharedFilters() {
+        // TODO orderby shared filter deletion traceback
+        // TODO Make resilient to missing fields
+        // TODO split into multiple functions
+        const { domain, context, groupBys, orderBy } = router.current;
+        if (domain) {
+            const decodedDomain = decodeDomainFromUrl(decodeURIComponent(domain));
+            this.createNewFilters([
+                {
+                    context: context ? JSON.parse(decodeURIComponent(context)) : undefined,
+                    description: "Shared",
+                    domain: domain ? new Domain(decodedDomain).toString() : undefined,
+                    name: "sharredDomainFromUrl",
+                },
+            ]);
+        }
+
+        if (orderBy) {
+            const parsedOrderBy = JSON.parse(decodeURIComponent(orderBy));
+            this.orderByCount = parsedOrderBy.asc ? "Asc" : "Desc";
+            this.globalOrderBy = parsedOrderBy;
+        }
+
+        const decodedGroupBys = groupBys ? JSON.parse(decodeURIComponent(groupBys)) : [];
+        for (let groupByField of decodedGroupBys) {
+            let intervalId = groupByField.includes(":"); // eg. grouping on "dateorder:quarter"
+            if (intervalId) {
+                [groupByField, intervalId] = groupByField.split(":");
+            }
+            const existingGroupBy = Object.values(this.searchItems).filter(
+                (f) => ["groupBy", "dateGroupBy"].includes(f.type) && f.fieldName === groupByField
+            );
+            if (existingGroupBy.length > 0 && !intervalId) {
+                this.toggleSearchItem(existingGroupBy[0].id);
+            } else if (existingGroupBy.length > 0 && intervalId) {
+                this.toggleDateGroupBy(existingGroupBy[0].id, intervalId);
+            } else {
+                const options = intervalId ? { interval: intervalId, invisible: false } : {};
+                this.createNewGroupBy(groupByField, options);
+            }
+        }
     }
 
     /**
