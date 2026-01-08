@@ -313,3 +313,12 @@ class AccountEdiProxyClientUser(models.Model):
 
             if proxy_user['peppol_state'] in state_map:
                 edi_user.company_id.account_peppol_proxy_state = state_map[proxy_user['peppol_state']]
+
+            new_alias = proxy_user.get('main_alias')
+            if new_alias:
+                scheme, endpoint = new_alias.split(':')
+                edi_user.company_id.write({
+                    'peppol_eas': scheme,
+                    'peppol_endpoint': endpoint
+                })
+                edi_user.edi_identification = new_alias
