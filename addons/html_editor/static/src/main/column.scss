@@ -1,0 +1,14 @@
+.o_text_columns > .row {
+    margin: 0 !important;
+    flex-wrap: nowrap !important;
+
+    > [class*="col-"] {
+        border-left: 4px solid transparent;
+        border-right: 4px solid transparent;
+    }
+}
+
+.o_resize_handle {
+    border-left-color: $o-gray-300 !important;
+    border-right-color: $o-gray-300 !important;
+}
