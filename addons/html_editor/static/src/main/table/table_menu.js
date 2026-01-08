@@ -1,4 +1,6 @@
+import { isTableCell } from "@html_editor/utils/dom_info";
 import { closestElement } from "@html_editor/utils/dom_traversal";
+import { getRowIndex, getSelectedCellsMergeInfo } from "@html_editor/utils/table";
 import { Component } from "@odoo/owl";
 import { Dropdown } from "@web/core/dropdown/dropdown";
 import { DropdownItem } from "@web/core/dropdown/dropdown_item";
@@ -20,10 +22,14 @@ export class TableMenu extends Component {
         resetColumnWidth: Function,
         resetTableSize: Function,
         clearColumnContent: Function,
+        mergeSelectedCells: Function,
+        unmergeSelectedCell: Function,
         clearRowContent: Function,
+        buildTableGrid: Function,
         overlay: Object,
         dropdownState: Object,
         target: { validate: (el) => el.nodeType === Node.ELEMENT_NODE },
+        editable: { validate: (el) => el.nodeType === Node.ELEMENT_NODE },
         direction: { type: String, optional: true },
     };
     static defaultProps = { direction: "ltr" };
@@ -39,6 +45,8 @@ export class TableMenu extends Component {
             this.isLast = !tr.nextElementSibling;
             this.isTableHeader = [...tr.children][0].nodeName === "TH";
         }
+        this.editableDocument = this.props.editable.ownerDocument;
+        this.tableGrid = this.props.buildTableGrid(closestElement(this.props.target, "table"));
         this.items = this.props.type === "column" ? this.colItems() : this.rowItems();
     }
 
@@ -48,21 +56,38 @@ export class TableMenu extends Component {
             return false;
         }
         const rows = [...table.rows];
-        const firstRowCells = [...rows[0].cells];
         const rowHasHeight = rows.some((row) => row.style.height);
-        const cellHasWidth = firstRowCells.some((cell) => cell.style.width);
-        return rowHasHeight || cellHasWidth;
+        const colgroup = table.querySelector("colgroup");
+        return rowHasHeight || colgroup;
     }
 
     get hasCustomRowHeight() {
-        return !!this.props.target.closest("tr").style.height;
+        return !!closestElement(this.props.target, "tr").style.height;
     }
 
     get hasCustomColumnWidth() {
-        return (
-            !!this.props.target.closest("td")?.style?.width ||
-            !!this.props.target.closest("th")?.style?.width
-        );
+        const table = closestElement(this.props.target, "table");
+        const index = this.tableGrid[0].indexOf(closestElement(this.props.target, isTableCell));
+        const colgroup = table.querySelector("colgroup");
+        if (colgroup) {
+            return colgroup.children[index].style.width;
+        }
+        return false;
+    }
+
+    get areAlreadyMerged() {
+        const selectedTds = Array.from(this.editableDocument.querySelectorAll(".o_selected_td"));
+        const { anchorNode, focusNode, isCollapsed } = this.editableDocument.getSelection();
+        if (isCollapsed && anchorNode && closestElement(anchorNode, isTableCell)) {
+            selectedTds.push(closestElement(anchorNode, isTableCell));
+        }
+        if (
+            !selectedTds.length ||
+            closestElement(anchorNode, "table") !== closestElement(focusNode, "table")
+        ) {
+            return false;
+        }
+        return selectedTds.some((td) => td.colSpan > 1 || td.rowSpan > 1);
     }
 
     onSelected(item) {
@@ -70,20 +95,48 @@ export class TableMenu extends Component {
         this.props.overlay.close();
     }
 
+    isCurrentOrAdjacentCellRowSpanned(position) {
+        const td = this.props.target;
+        const tr = closestElement(td, "tr");
+        const rowIndex = getRowIndex(tr);
+        const adjacentRowIndex = position === "move_down" ? rowIndex + 1 : rowIndex - 1;
+        return (
+            this.tableGrid[rowIndex]?.some((cell) => cell?.rowSpan > 1) ||
+            this.tableGrid[adjacentRowIndex]?.some((cell) => cell?.rowSpan > 1)
+        );
+    }
+
+    isCurrentOrAdjacentCellColSpanned(position) {
+        const targetCell = this.props.target;
+        const columnIndex = this.tableGrid[0].indexOf(targetCell);
+        const adjacentIndex = position === "move_right" ? columnIndex + 1 : columnIndex - 1;
+        return this.tableGrid.some(
+            (row) => row[columnIndex]?.colSpan > 1 || row[adjacentIndex]?.colSpan > 1
+        );
+    }
+
     colItems() {
         const ltr = this.props.direction === "ltr";
+        const { canMerge, cells, direction } = getSelectedCellsMergeInfo(
+            this.editableDocument,
+            this.tableGrid
+        );
         return [
             !this.isFirst && {
                 name: "move_left",
                 icon: "fa-chevron-left disabled",
                 text: ltr ? _t("Move left") : _t("Move right"),
                 action: this.props.moveColumn.bind(this, "left"),
+                disable: this.isCurrentOrAdjacentCellColSpanned("move_left"),
+                tooltip: _t("Cannot move merge column left or right"),
             },
             !this.isLast && {
                 name: "move_right",
                 icon: "fa-chevron-right",
                 text: ltr ? _t("Move right") : _t("Move left"),
                 action: this.props.moveColumn.bind(this, "right"),
+                disable: this.isCurrentOrAdjacentCellColSpanned("move_right"),
+                tooltip: _t("Cannot move merge column left or right"),
             },
             {
                 name: "insert_left",
@@ -107,13 +160,14 @@ export class TableMenu extends Component {
                 name: "reset_column_size",
                 icon: "fa-table",
                 text: _t("Reset column size"),
-                action: (target) => this.props.resetColumnWidth(target.closest("td, th")),
+                action: (target) =>
+                    this.props.resetColumnWidth(closestElement(target, isTableCell)),
             },
             this.hasCustomTableSize && {
                 name: "reset_table_size",
                 icon: "fa-table",
                 text: _t("Reset table size"),
-                action: (target) => this.props.resetTableSize(target.closest("table")),
+                action: (target) => this.props.resetTableSize(closestElement(target, "table")),
             },
             {
                 name: "clear_content",
@@ -121,10 +175,29 @@ export class TableMenu extends Component {
                 text: _t("Clear content"),
                 action: this.props.clearColumnContent.bind(this),
             },
+            direction !== "colSpan" &&
+                cells.length > 1 && {
+                    name: "merge_cell",
+                    icon: "fa fa-compress",
+                    text: _t("Merge Cells"),
+                    disable: !canMerge,
+                    tooltip: _t("Only rows or cells selection can be merged"),
+                    action: () => this.props.mergeSelectedCells(cells, direction),
+                },
+            this.areAlreadyMerged && {
+                name: "unmerge_cell",
+                icon: "fa fa-compress",
+                text: _t("Unmerge Cells"),
+                action: this.props.unmergeSelectedCell.bind(this),
+            },
         ].filter(Boolean);
     }
 
     rowItems() {
+        const { canMerge, cells, direction } = getSelectedCellsMergeInfo(
+            this.editableDocument,
+            this.tableGrid
+        );
         return [
             this.isFirst &&
                 !this.isTableHeader && {
@@ -145,12 +218,16 @@ export class TableMenu extends Component {
                 icon: "fa-chevron-up",
                 text: _t("Move up"),
                 action: (target) => this.props.moveRow("up", target.parentElement),
+                disable: this.isCurrentOrAdjacentCellRowSpanned("move_up"),
+                tooltip: _t("Cannot move merge row up or down"),
             },
             !this.isLast && {
                 name: "move_down",
                 icon: "fa-chevron-down",
                 text: _t("Move down"),
                 action: (target) => this.props.moveRow("down", target.parentElement),
+                disable: this.isCurrentOrAdjacentCellRowSpanned("move_down"),
+                tooltip: _t("Cannot move merge row up or down"),
             },
             !this.isTableHeader && {
                 name: "insert_above",
@@ -174,19 +251,34 @@ export class TableMenu extends Component {
                 name: "reset_row_size",
                 icon: "fa-table",
                 text: _t("Reset row size"),
-                action: (target) => this.props.resetRowHeight(target.closest("tr")),
+                action: (target) => this.props.resetRowHeight(closestElement(target, "tr")),
             },
             this.hasCustomTableSize && {
                 name: "reset_table_size",
                 icon: "fa-table",
                 text: _t("Reset table size"),
-                action: (target) => this.props.resetTableSize(target.closest("table")),
+                action: (target) => this.props.resetTableSize(closestElement(target, "table")),
             },
             {
                 name: "clear_content",
                 icon: "fa-times-circle",
                 text: _t("Clear content"),
                 action: (target) => this.props.clearRowContent(target.parentElement),
+            },
+            direction !== "rowSpan" &&
+                cells.length > 1 && {
+                    name: "merge_cell",
+                    icon: "fa fa-compress",
+                    text: _t("Merge Cells"),
+                    disable: !canMerge,
+                    tooltip: _t("Only rows or cells selection can be merged"),
+                    action: () => this.props.mergeSelectedCells(cells, direction),
+                },
+            this.areAlreadyMerged && {
+                name: "unmerge_cell",
+                icon: "fa fa-compress",
+                text: _t("Unmerge Cells"),
+                action: this.props.unmergeSelectedCell.bind(this),
             },
         ].filter(Boolean);
     }
