@@ -52,6 +52,12 @@ export class MediaVideo extends Interaction {
             iframeEl.setAttribute("aria-label", _t("Media video"));
         }
 
+        if(iframeEl && !iframeEl.getAttribute("title")) {
+            const description = this.el.getAttribute("data-description");
+            iframeEl.setAttribute("title", description);
+            delete this.el.dataset.decorative;
+        }
+
         if (iframeEl?.hasAttribute("src")) {
             const promise = setupAutoplay(
                 iframeEl.getAttribute("src"),
