@@ -168,3 +168,7 @@ class AccountMove(models.Model):
 
     def _get_invoiced_lot_values(self):
         return []
+
+    def _extract_extra_invoiced_lot_values(self, lot):
+        lot.ensure_one()
+        return {}

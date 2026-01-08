@@ -87,9 +87,19 @@ class AccountMove(models.Model):
                 'lot_name': lot.name,
                 # The lot id is needed by localizations to inherit the method and add custom fields on the invoice's report.
                 'lot_id': lot.id,
-            })
+            } | self._extract_extra_invoiced_lot_values(lot))
 
         return res
+
+    def _extract_extra_invoiced_lot_values(self, lot):
+        extra_values = super()._extract_extra_invoiced_lot_values(lot)
+        # Compute lot properties
+        lot_properties = lot.product_id.lot_properties_definition
+        # Store the value of each property
+        for prop in lot_properties:
+            prop['value'] = lot.lot_properties.get(prop['name'])
+        extra_values['lot_properties'] = lot_properties
+        return extra_values
 
     @api.depends('line_ids.sale_line_ids.order_id.effective_date')
     def _compute_delivery_date(self):
