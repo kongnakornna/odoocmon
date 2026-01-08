@@ -879,3 +879,15 @@ class TestRepair(common.TransactionCase):
         sale_order = repair_order.sale_order_id
         sale_order.action_confirm()
         self.assertEqual(sale_order.order_line.qty_delivered, 1.0)
+
+    def test_delete_repair_resets_outgoing_stock_moves(self):
+        """
+        Check deleting draft repair order clears its outgoing stock quantities.
+        """
+        repair = self._create_simple_repair_order()
+        self._create_simple_part_move(repair.id, 1.0)
+        repair.unlink()
+        report_values = self.env['stock.forecasted_product_template'].get_report_values(
+            self.product_product_5.product_tmpl_id.ids
+        )['docs']
+        self.assertEqual(report_values['qty']['out'], 0)
