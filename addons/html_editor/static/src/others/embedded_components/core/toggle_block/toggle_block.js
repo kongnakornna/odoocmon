@@ -29,6 +29,12 @@ export class EmbeddedToggleBlockComponent extends Component {
             },
             () => [this.restoreSelection]
         );
+        useEffect(
+            () => {
+                document.dispatchEvent(new CustomEvent("blockToggled"));
+            },
+            () => [this.state.showContent]
+        );
     }
 
     get toggleStorageKey() {

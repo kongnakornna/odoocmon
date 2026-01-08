@@ -18,6 +18,7 @@ export class PositionPlugin extends Plugin {
         external_history_step_handlers: this.layoutGeometryChange.bind(this),
         history_reset_from_steps_handlers: this.layoutGeometryChange.bind(this),
         step_added_handlers: this.layoutGeometryChange.bind(this),
+        after_block_toggled_hander: this.layoutGeometryChange.bind(this),
     };
 
     setup() {
