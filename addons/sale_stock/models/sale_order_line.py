@@ -379,10 +379,12 @@ class SaleOrderLine(models.Model):
         procurements = []
         for line in self:
             line = line.with_company(line.company_id)
-            if line.state != 'sale' or line.order_id.locked or line.product_id.type != 'consu':
+            is_so_cancelled = line.state == 'cancel'
+            if line.product_id.type != 'consu' or not is_so_cancelled and (line.state != 'sale' or line.order_id.locked):
                 continue
             qty = line._get_qty_procurement(previous_product_uom_qty)
-            if float_compare(qty, line.product_uom_qty, precision_digits=precision) == 0:
+            qty_to_deliver = line.qty_delivered if is_so_cancelled else line.product_uom_qty
+            if float_compare(qty, qty_to_deliver, precision_digits=precision) == 0:
                 continue
 
             references = line.order_id.stock_reference_ids
@@ -390,7 +392,7 @@ class SaleOrderLine(models.Model):
                 self.env['stock.reference'].create(line._prepare_reference_vals())
 
             values = line._prepare_procurement_values()
-            product_qty = line.product_uom_qty - qty
+            product_qty = qty_to_deliver - qty
 
             line_uom = line.product_uom_id
             quant_uom = line.product_id.uom_id

@@ -2567,3 +2567,50 @@ class TestSaleStock(TestSaleStockCommon, ValuationReconciliationTestCommon):
         delivery.sale_id = sale_order
         self.assertEqual(delivery.reference_ids.sale_ids, sale_order)
         self.assertEqual(delivery.move_ids.reference_ids, delivery.reference_ids)
+
+    def test_sale_order_cancel_with_internal_transfers(self):
+        """ Ensures that any undelivered quantities left in internal locations are moved back
+        by creating the appropriate reverse pickings.
+        Steps:
+        1. Create a Sale Order with quantity 10 and confirm it.
+        2. Validate the Pick.
+        3. Validate the Pack.
+        4. Deliver 5 units and generate a backorder for the remaining 5.
+        5. From the delivered 5, return 2 units (without validating the return).
+        6. Cancel the Sale Order.
+        7. Verify that:
+        - Two reverse pickings are created (for Pick and Pack) to avoid quantities being
+            stuck in intermediate locations (for the remaining 5 units).
+        - The backorder delivery picking is cancelled.
+        - The incoming return is also cancelled.
+        """
+        warehouse = self.company_data['default_warehouse']
+        warehouse.delivery_steps = 'pick_pack_ship'
+        stock_location = warehouse.lot_stock_id
+        pack_location, out_location, _cust_location = warehouse.delivery_route_id.rule_ids.picking_type_id.default_location_dest_id
+        self.env['stock.quant']._update_available_quantity(self.test_product_delivery, stock_location, 10)
+
+        sale_order = self._get_new_sale_order(amount=10, product=self.test_product_delivery)
+        sale_order.action_confirm()
+        pick = sale_order.picking_ids
+        pick.button_validate()
+        pack = sale_order.picking_ids - pick
+        pack.button_validate()
+        delivery = sale_order.picking_ids - (pick | pack)
+        delivery.move_ids.quantity = 5
+        backorder_wizard = delivery.button_validate()
+        Form(self.env[backorder_wizard['res_model']].with_context(backorder_wizard['context'])).save().process()
+        backorder_delivery = sale_order.picking_ids.backorder_ids
+        return_picking_form = Form(self.env['stock.return.picking'].with_context(active_id=delivery.id, active_model='stock.picking'))
+        return_wiz = return_picking_form.save()
+        return_wiz.product_return_moves.quantity = 2.0
+        return_wiz.action_create_returns()
+        return_picking = delivery.return_ids
+        sale_order.action_cancel()
+        self.assertEqual(backorder_delivery.state, 'cancel')
+        self.assertEqual(return_picking.state, 'cancel')
+        reverse_pickings = sale_order.picking_ids.filtered(lambda p: p.picking_type_id in (warehouse.pick_type_id, warehouse.pack_type_id) and p.state != 'done')
+        self.assertRecordValues(reverse_pickings.move_ids, [
+            {'picking_type_id': warehouse.pick_type_id.id, 'location_id': pack_location.id, 'location_dest_id': stock_location.id, 'product_uom_qty': 5.0},
+            {'picking_type_id': warehouse.pack_type_id.id, 'location_id': out_location.id, 'location_dest_id': pack_location.id, 'product_uom_qty': 5.0},
+        ])
