@@ -790,7 +790,10 @@ export class LinkPlugin extends Plugin {
                 }
             }
         }
-        if (!selectionData.currentSelectionIsInEditable) {
+        const isSelectionInProtected =
+            selectionData.documentSelection?.anchorNode &&
+            closestElement(selectionData.documentSelection?.anchorNode, "[data-oe-protected]");
+        if (!selectionData.currentSelectionIsInEditable || isSelectionInProtected) {
             const popoverEl = document.querySelector(".o-we-linkpopover");
             const anchorNode = document.getSelection()?.anchorNode;
             if (
