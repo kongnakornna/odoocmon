@@ -16,6 +16,9 @@
                     comp="this.customizeComponent.component"
                     compProps="this.customizeComponent.props"/>
                 <t t-else="" t-foreach="currentOptionsContainers" t-as="optionsContainer" t-key="optionsContainer.id">
+                    <!-- TODO in master: remove isRemovable, isClonable, removeDisabledReason, and
+                    cloneDisabledReason from here. They should be computed directly
+                    in the option container component. -->
                     <OptionsContainer
                         snippetModel="props.snippetModel"
                         editingElement="optionsContainer.element"

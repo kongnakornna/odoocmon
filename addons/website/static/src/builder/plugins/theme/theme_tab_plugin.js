@@ -234,7 +234,8 @@ export class ThemeTabPlugin extends Plugin {
         this.document.body.appendChild(el); // Currently editingElement needs to be isConnected
 
         options.selector = "*";
-
+        // TODO in master: remove isRemovable, and isClonable from here.
+        // They should be computed directly in the option container component.
         return {
             id: id,
             element: el,

@@ -6,6 +6,9 @@
         <div t-ref="content" class="d-flex flex-column h-100">
             <t t-foreach="optionsContainers" t-as="optionsContainer" t-key="optionsContainer.id">
                 <!-- TODO Define a more basic kind of options container -->
+                <!-- TODO in master: remove isRemovable, isClonable, removeDisabledReason, and
+                cloneDisabledReason from here. They should be computed directly
+                in the option container component. -->
                 <OptionsContainer
                     snippetModel="optionsContainer.snippetModel"
                     editingElement="optionsContainer.element"

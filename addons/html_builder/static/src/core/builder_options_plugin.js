@@ -332,6 +332,9 @@ export class BuilderOptionsPlugin extends Plugin {
                     ? elementToContainerTitle.get(element)[0]
                     : {},
                 hasOverlayOptions: this.hasOverlayOptions(element),
+                // TODO in master: remove isRemovable, isClonable, removeDisabledReason,
+                // and cloneDisabledReason, from here. They should be computed
+                // directly in the option container component.
                 isRemovable: isRemovable(element),
                 removeDisabledReason: this.getRemoveDisabledReason(element),
                 isClonable: isClonable(element),
