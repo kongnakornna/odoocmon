@@ -2,10 +2,13 @@
 
 import json
 import pprint
+import requests
 
+from requests.auth import HTTPBasicAuth
 from odoo import _, api, fields, models
 from odoo.exceptions import UserError, ValidationError
 from odoo.fields import Command
+from odoo.tools import urls
 
 from odoo.addons.payment.logging import get_payment_logger
 from odoo.addons.payment_authorize import const
@@ -13,6 +16,9 @@ from odoo.addons.payment_authorize.models.authorize_request import AuthorizeAPI
 
 
 _logger = get_payment_logger(__name__)
+
+# API request timeout in seconds
+WEBHOOK_API_TIMEOUT = 30
 
 
 class PaymentProvider(models.Model):
@@ -42,6 +48,13 @@ class PaymentProvider(models.Model):
         string="API Client Key",
         help="The public client key. To generate directly from Odoo or from Authorize.Net backend.",
         copy=False,
+    )
+    authorize_webhook_id = fields.Char(
+        string="Webhook ID",
+        help="The ID of the webhook created in Authorize.Net",
+        copy=False,
+        readonly=True,
+        groups='base.group_system',
     )
 
     # === CONSTRAINT METHODS ===#
@@ -133,3 +146,188 @@ class PaymentProvider(models.Model):
             'client_key': self.authorize_client_key,
         }
         return json.dumps(inline_form_values)
+
+    def action_create_webhook(self):
+        """Create a webhook in Authorize.Net for transaction notifications.
+
+        Note: self.ensure_one()
+
+        :return: A notification action to display the result
+        :rtype: dict
+        """
+        self.ensure_one()
+
+        if self.state == 'disabled':
+            raise UserError(_("Cannot create webhook while the provider is disabled."))
+
+        if self.authorize_webhook_id:
+            raise UserError(_("A webhook already exists. Please use the update button."))
+
+        webhook_url = urls.urljoin(self.get_base_url(), '/payment/authorize/webhook')
+        webhook_data = {
+            'name': 'Odoo webhook',
+            'url': webhook_url,
+            'eventTypes': const.WEBHOOK_HANDLED_EVENTS,
+            'status': 'active',
+        }
+
+        rest_url = '/rest/v1/webhooks'
+        response = self._authorize_make_rest_api_request('POST', rest_url, webhook_data)
+
+        if webhook_id := response.get('webhookId'):
+            self.authorize_webhook_id = webhook_id
+
+        return {
+            'type': 'ir.actions.client',
+            'tag': 'display_notification',
+            'params': {
+                'title': _("Webhook Created"),
+                'message': _("Your Authorize.Net webhook was successfully set up!"),
+                'type': 'success',
+                'sticky': False,
+                'next': {'type': 'ir.actions.act_window_close'},
+            }
+        }
+
+    def action_update_webhook(self):
+        """Update an existing webhook in Authorize.Net by recreating it.
+
+        Note: Authorize.Net's PUT endpoint has issues, so we delete and recreate.
+        Note: self.ensure_one()
+
+        :return: A notification action to display the result
+        :rtype: dict
+        """
+        self.ensure_one()
+
+        if self.state == 'disabled':
+            raise UserError(_("Cannot update webhook while the provider is disabled."))
+
+        if not self.authorize_webhook_id:
+            raise UserError(_("No webhook exists. Please create one first."))
+
+        old_webhook_id = self.authorize_webhook_id
+
+        try:
+            delete_url = f'/rest/v1/webhooks/{old_webhook_id}'
+            self._authorize_make_rest_api_request('DELETE', delete_url, {})
+            _logger.info("Successfully deleted old webhook %s", old_webhook_id)
+        except UserError as error:
+            _logger.warning("Failed to delete old webhook %s: %s", old_webhook_id, error)
+
+        self.authorize_webhook_id = False
+
+        webhook_url = urls.urljoin(self.get_base_url(), '/payment/authorize/webhook')
+        webhook_data = {
+            'name': 'Odoo webhook',
+            'url': webhook_url,
+            'eventTypes': const.WEBHOOK_HANDLED_EVENTS,
+            'status': 'active',
+        }
+
+        rest_url = '/rest/v1/webhooks'
+        response = self._authorize_make_rest_api_request('POST', rest_url, webhook_data)
+
+        if webhook_id := response.get('webhookId'):
+            self.authorize_webhook_id = webhook_id
+
+        return {
+            'type': 'ir.actions.client',
+            'tag': 'display_notification',
+            'params': {
+                'title': _("Webhook Updated"),
+                'message': _("Your Authorize.Net webhook was successfully updated!"),
+                'type': 'success',
+                'sticky': False,
+                'next': {'type': 'ir.actions.act_window_close'},
+            }
+        }
+
+    def _authorize_make_rest_api_request(self, method, endpoint, data):
+        """Make a request to Authorize.Net REST API (for webhooks).
+
+        Note: self.ensure_one()
+
+        :param str method: The HTTP method (POST, PUT, or DELETE)
+        :param str endpoint: The API endpoint (e.g., '/rest/v1/webhooks')
+        :param dict data: The request payload
+        :return: The JSON response
+        :rtype: dict
+        :raise UserError: If the request fails
+        """
+        self.ensure_one()
+
+        # Determine base URL based on state
+        if self.state == 'enabled':
+            base_url = 'https://api.authorize.net'
+        else:
+            base_url = 'https://apitest.authorize.net'
+
+        url = base_url + endpoint
+        try:
+            auth = HTTPBasicAuth(self.authorize_login, self.authorize_transaction_key)
+            _logger.info("Making %s request to Authorize.Net: %s", method, endpoint)
+
+            if method == 'POST':
+                response = requests.post(
+                    url,
+                    json=data,
+                    auth=auth,
+                    headers={'Content-Type': 'application/json'},
+                    timeout=WEBHOOK_API_TIMEOUT,
+                )
+            elif method == 'PUT':
+                response = requests.put(
+                    url,
+                    json=data,
+                    auth=auth,
+                    headers={'Content-Type': 'application/json'},
+                    timeout=WEBHOOK_API_TIMEOUT,
+                )
+            elif method == 'DELETE':
+                response = requests.delete(
+                    url,
+                    auth=auth,
+                    headers={'Content-Type': 'application/json'},
+                    timeout=WEBHOOK_API_TIMEOUT,
+                )
+            else:
+                raise UserError(_("Unsupported HTTP method: %s", method))
+
+            response.raise_for_status()
+
+            # DELETE requests return empty body, others return JSON
+            if method == 'DELETE':
+                _logger.info("Authorize.Net DELETE request successful")
+                return {}
+
+            result = response.json()
+            _logger.info("Authorize.Net API response: %s", pprint.pformat(result))
+            return result
+
+        except requests.HTTPError as error:
+            _logger.error(
+                "Authorize.Net API request failed (%s): %s",
+                error.response.status_code,
+                error.response.text
+            )
+            raise UserError(_(
+                "Failed to communicate with Authorize.Net (HTTP %(status_code)s): %(error_text)s",
+                status_code=error.response.status_code,
+                error_text=error.response.text
+            ))
+        except requests.RequestException as error:
+            _logger.error("Authorize.Net API request failed: %s", error)
+            raise UserError(_("Failed to communicate with Authorize.Net: %s", error))
+
+    def _get_validation_currency(self):
+        """Override of `payment` to return the currency for Authorize.Net validation operations.
+
+        :return: The validation currency
+        :rtype: res.currency
+        """
+        res = super()._get_validation_currency()
+        if self.code != 'authorize':
+            return res
+
+        return self.available_currency_ids[:1]
