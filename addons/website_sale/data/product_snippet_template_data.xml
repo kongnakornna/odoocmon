@@ -178,11 +178,11 @@
                     <a class="o_carousel_product_img_link o_dynamic_product_hovered stretched-link" t-att-href="record.website_url">
                         <div class="overflow-hidden rounded">
                             <img class="card-img-top o_img_product_square o_img_product_cover h-auto" loading="lazy" t-att-src="data['image_512']"
-                            t-att-alt="record.display_name"/>
+                            t-att-alt="data.get('display_name')"/>
                         </div>
                     </a>
                     <div class="o_carousel_product_card_body d-flex flex-wrap flex-column justify-content-between h-100 p-3">
-                        <div class="h6 card-title" t-field="record.display_name"/>
+                        <div class="h6 card-title" t-out="data.get('display_name')"/>
                         <div>
                             <t t-if="is_view_active('website_sale.product_comment')" t-call="portal_rating.rating_widget_stars_static">
                                 <t t-set="rating_avg" t-value="record.rating_avg"/>
