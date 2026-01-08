@@ -91,6 +91,7 @@ export function parseGroupField(allFields, groupFieldString) {
 export function domainHasNoRecordAtThisPosition(domain) {
     return domain.some((node) => node.value === "NO_RECORD_AT_THIS_POSITION");
 }
+<<<<<<< f832ba0001bc5294980078164aeeab77f7b0d3e9
 
 export function addEmptyGranularity(groupBys, fields) {
     return groupBys.map((g) => {
@@ -104,3 +105,15 @@ export function addEmptyGranularity(groupBys, fields) {
         return dimension;
     });
 }
+||||||| c0cbf784f4eecb4dacc591390c797ecb8da39f6e
+=======
+
+export async function getRelationalFieldDefinition(resModel, fieldName, fieldService) {
+    const { modelsInfo, names } = await fieldService.loadPath(resModel, fieldName);
+    return {
+        ...modelsInfo.at(-1).fieldDefs[fieldName.split(".").at(-1)],
+        string: names.map((name, i) => modelsInfo[i].fieldDefs[name].string).join(" > "),
+        name: fieldName,
+    };
+}
+>>>>>>> 7bf3453f3da766c229cbc274ea82e3595a76e452
