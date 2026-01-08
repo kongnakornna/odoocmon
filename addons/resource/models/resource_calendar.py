@@ -385,13 +385,20 @@ class ResourceCalendar(models.Model):
         # Strictly speaking comparing start_dt < time or start_dt.astimezone(tz) < time
         # should always yield the same result. however while working with dates it is easier
         # if all dates have the same format
-        result_per_tz = {
-            tz: [(max(bounds_per_tz[tz][0], tz.localize(val[0])),
-                min(bounds_per_tz[tz][1], tz.localize(val[1])),
-                val[2])
-                    for val in base_result]
-            for tz in resources_per_tz
-        }
+        if self.duration_based:
+            result_per_tz = {
+                tz: [(bounds_per_tz[tz][0], bounds_per_tz[tz][1], val[2])
+                     for val in base_result]
+                for tz in resources_per_tz
+            }
+        else:
+            result_per_tz = {
+                tz: [(max(bounds_per_tz[tz][0], tz.localize(val[0])),
+                      min(bounds_per_tz[tz][1], tz.localize(val[1])),
+                      val[2])
+                     for val in base_result]
+                for tz in resources_per_tz
+            }
         resource_calendars = resources._get_calendar_at(start_dt, tz)
         result_per_resource_id = dict()
         for tz, tz_resources in resources_per_tz.items():
@@ -618,11 +625,19 @@ class ResourceCalendar(models.Model):
             # If the interval covers only a part of the original attendance, we
             # take durations in days proportionally to what is left of the interval.
             interval_hours = (stop - start).total_seconds() / 3600
-            day_hours[start.date()] += interval_hours
+            duration = sum(meta.mapped('duration_hours'))
             if len(self) == 1 and self.flexible_hours:
+                day_hours[start.date()] += interval_hours
                 day_days[start.date()] += interval_hours / self.hours_per_day if self.hours_per_day else 0
+            elif len(self) == 1 and self.duration_based and duration:
+                # For duration-based calendars: cap hours to daily capacity
+                consumed_hours = min(interval_hours, duration)
+                day_hours[start.date()] += consumed_hours
+                day_days[start.date()] += sum(meta.mapped('duration_days')) * consumed_hours / duration
             else:
-                day_days[start.date()] += sum(meta.mapped('duration_days')) * interval_hours / sum(meta.mapped('duration_hours'))
+                day_hours[start.date()] += interval_hours
+                if duration:
+                    day_days[start.date()] += sum(meta.mapped('duration_days')) * interval_hours / duration
 
         return {
             # Round the number of days to the closest 16th of a day.
