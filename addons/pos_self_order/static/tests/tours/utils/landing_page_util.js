@@ -8,6 +8,13 @@ export function selectLocation(locationName) {
     };
 }
 
+export function isShown() {
+    return {
+        content: `Check if the location is shown`,
+        trigger: `.o_self_eating_location_box`,
+    };
+}
+
 export function isClosed() {
     return {
         content: `Check if the POS is closed`,

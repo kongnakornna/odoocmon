@@ -51,3 +51,20 @@ test("isAddToCartEnabled", async () => {
     product.self_order_available = false;
     expect(comp.isAddToCartEnabled()).toBe(false);
 });
+
+test("optionalProducts and isOptionalProductSelected", async () => {
+    const store = await setupSelfPosEnv();
+    const models = store.models;
+    const product = models["product.template"].get(5);
+    product.update({ pos_optional_product_ids: [8, 10] });
+
+    const comp = await mountWithCleanup(ProductPage, { props: { productTemplate: product } });
+    expect(comp.optionalProducts).toHaveLength(2);
+    expect(Boolean(comp.showQtyButtons)).toBe(false);
+    expect(comp.state.showOptionalProducts).toBe(true);
+    expect(comp.isOptionalProductSelected).toBe(false);
+
+    const optionalProduct = product.pos_optional_product_ids[0];
+    comp.selectOptionalProduct(optionalProduct);
+    expect(comp.isOptionalProductSelected).toBe(true);
+});

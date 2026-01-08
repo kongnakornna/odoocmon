@@ -20,6 +20,7 @@
                             </div>
                         </div>
                     </div>
+                    <button t-if="presetBtnName" class="preset-btn btn btn-secondary btn-lg mx-2 text-nowrap" t-on-click="onClickPresetBtn" t-out="presetBtnName" />
                     <button t-if="buttonToShow.label" t-attf-class="cart btn btn-primary btn-lg text-truncate {{ buttonToShow.disabled ? 'disabled' : '' }}" t-on-click="props.action" t-esc="buttonToShow.label"/>
                 </div>
             </div>

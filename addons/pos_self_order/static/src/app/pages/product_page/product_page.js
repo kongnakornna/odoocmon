@@ -4,10 +4,11 @@ import { useService } from "@web/core/utils/hooks";
 import { AttributeSelection } from "@pos_self_order/app/components/attribute_selection/attribute_selection";
 import { useScrollShadow } from "../../utils/scroll_shadow_hook";
 import { useStickyTitleObserver } from "@pos_self_order/app/utils/sticky_title_observer";
+import { ProductCard } from "@pos_self_order/app/components/product_card/product_card";
 
 export class ProductPage extends Component {
     static template = "pos_self_order.ProductPage";
-    static components = { AttributeSelection };
+    static components = { AttributeSelection, ProductCard };
     static props = ["productTemplate"];
 
     setup() {
@@ -29,6 +30,10 @@ export class ProductPage extends Component {
             topShadowOpacity: 0,
             bottomShadowOpacity: 0,
             showStickyTitle: false,
+            showOptionalProducts: Boolean(
+                !this.productTemplate.attribute_line_ids.length && this.optionalProducts.length
+            ),
+            optionalProductQtyById: {},
         });
         this.productNameRef = useRef("productName");
         this.scrollContainerRef = useRef("scrollContainer");
@@ -68,7 +73,7 @@ export class ProductPage extends Component {
     }
 
     get showQtyButtons() {
-        return this.isProductAvailable();
+        return this.isProductAvailable() && !this.state.showOptionalProducts;
     }
 
     hasMissingAttributeValues() {
@@ -139,7 +144,32 @@ export class ProductPage extends Component {
             this.state.selectedValues[this.productTemplate.id]?.getAllCustomValues()
         );
 
-        this.goBack();
+        if (this.optionalProducts.length) {
+            this.state.showOptionalProducts = true;
+        } else {
+            this.goBack();
+        }
+    }
+
+    get optionalProducts() {
+        return this.productTemplate.pos_optional_product_ids;
+    }
+
+    get isOptionalProductSelected() {
+        return Object.values(this.state.optionalProductQtyById).some((qty) => qty > 0);
+    }
+
+    selectOptionalProduct(product, target) {
+        if (product.isConfigurable()) {
+            // To Destroy and remount the product page to configure attributes of optional product
+            this.router.navigate("product_list");
+        }
+        this.state.optionalProductQtyById[product.id] =
+            (this.state.optionalProductQtyById[product.id] || 0) + 1;
+        setTimeout(
+            () => this.selfOrder.selectProduct(product, { target, destination: "cart-btn" }),
+            0
+        );
     }
 
     goBack() {
@@ -155,15 +185,4 @@ export class ProductPage extends Component {
             .getElementById(missingAttribute?.attribute_id?.id)
             ?.scrollIntoView({ behavior: "smooth" });
     }
-
-    /*
-    // TODO
-    get editableProductLine() {
-        const order = this.selfOrder.currentOrder;
-        return !(
-            this.selfOrder.editedLine &&
-            this.selfOrder.editedLine.uuid &&
-            order.lastChangesSent[this.selfOrder.editedLine.uuid]
-        );
-    }*/
 }

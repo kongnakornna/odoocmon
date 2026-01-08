@@ -8,6 +8,14 @@ export function clickProduct(productName) {
         run: "click",
     };
 }
+
+export function isShown() {
+    return {
+        content: "Check product list page is shown",
+        trigger: ".o_self_product_box",
+    };
+}
+
 export function clickCategory(categoryName) {
     return {
         content: `Click on category '${categoryName}'`,
@@ -184,4 +192,15 @@ export function checkProductOutOfStock(productName) {
         content: `Check if '${productName}' is marked as out of stock`,
         trigger: `.o_self_product_box:has(span:contains('${productName}')):has(div:contains('Out of stock'))`,
     };
+}
+
+export function optionalProductsIsThere() {
+    return {
+        content: "Check if optional product is there",
+        trigger: ".o_self_optional_product_page",
+    };
+}
+
+export function clickOptionalProduct(productName) {
+    return [optionalProductsIsThere(), clickProduct(productName)];
 }
