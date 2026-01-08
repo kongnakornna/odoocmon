@@ -3,7 +3,7 @@ import { useAutofocus } from "@web/core/utils/hooks";
 
 export class CloseConfirmation extends Component {
     static template = "im_livechat.CloseConfirmation";
-    static props = ["onCloseConfirmationDialog", "onClickLeaveConversation"];
+    static props = ["channelName", "onCloseConfirmationDialog", "onClickLeaveConversation"];
 
     setup() {
         useAutofocus({ refName: "confirm" });

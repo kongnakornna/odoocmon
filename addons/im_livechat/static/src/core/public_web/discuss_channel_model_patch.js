@@ -1,3 +1,4 @@
+import { MessageConfirmDialog } from "@mail/core/common/message_confirm_dialog";
 import { DiscussChannel } from "@mail/discuss/core/common/discuss_channel_model";
 import { fields } from "@mail/model/misc";
 
@@ -100,13 +101,22 @@ const discussChannelPatch = {
             (correspondent) => correspondent.livechat_member_type !== "bot"
         );
     },
-    async leaveChannel() {
+    leaveChannel() {
         if (this.livechatShouldAskLeaveConfirmation) {
-            await this.askLeaveConfirmation(
-                _t("Leaving will end the live chat. Do you want to proceed?")
-            );
+            this.store.env.services.dialog.add(MessageConfirmDialog, {
+                message: this.thread.newestPersistentOfAllMessage,
+                confirmText: _t("Leave Conversation"),
+                onConfirm: () => super.leaveChannel(...arguments),
+                prompt: _t("Here's the most recent message:"),
+                size: "xl",
+                title: _t(
+                    "Leaving will end the live chat with %s. Are you sure you want to continue?",
+                    this.thread.displayName
+                ),
+            });
+        } else {
+            super.leaveChannel(...arguments);
         }
-        super.leaveChannel(...arguments);
     },
 };
 patch(DiscussChannel.prototype, discussChannelPatch);
