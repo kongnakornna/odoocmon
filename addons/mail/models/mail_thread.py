@@ -4379,11 +4379,11 @@ class MailThread(models.AbstractModel):
         return res
 
     def _get_mail_thread_data(self, request_list):
-        res = {'hasWriteAccess': False, 'hasReadAccess': True}
+        res = {'hasWriteAccess': False, 'hasReadAccess': True, 'canPostOnReadonly': True}
         if not self:
             res['hasReadAccess'] = False
+            res['canPostOnReadonly'] = False
             return res
-        res['canPostOnReadonly'] = self._mail_post_access == 'read'
 
         self.ensure_one()
         try:
@@ -4392,6 +4392,14 @@ class MailThread(models.AbstractModel):
             res['hasWriteAccess'] = True
         except AccessError:
             pass
+
+        # simplify a bit to skip some access checks, consider read / write are common
+        post_operation = self._get_mail_message_access(self.ids, 'create')
+        if res['hasWriteAccess']:
+            res['canPostOnReadonly'] = True
+        else:
+            res['canPostOnReadonly'] = post_operation == "read"
+
         if 'activities' in request_list:
             res['activities'] = self.with_context(active_test=True).activity_ids.activity_format()
         if 'attachments' in request_list:
