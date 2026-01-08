@@ -1,24 +1,24 @@
-import json
 from base64 import b64encode
-from contextlib import contextmanager
 from unittest.mock import patch
-from urllib.parse import parse_qs, quote_plus
 
 from psycopg2 import IntegrityError
-from requests import PreparedRequest, Response, Session
 
 from odoo.exceptions import ValidationError, UserError, AccessError
-from odoo.tests.common import tagged, TransactionCase, freeze_time
+from odoo.tests.common import tagged, freeze_time
 from odoo.tools import mute_logger
 from odoo.tools.misc import file_open
+
+from odoo.addons.account.tests.common import AccountTestInvoicingCommon
+from odoo.addons.account_peppol.tests.connector_common import ConnectorCommon
 
 ID_CLIENT = 'xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx'
 FAKE_UUID = 'yyyyyyyy-yyyy-yyyy-yyyy-yyyyyyyyyyyy'
 PDF_FILE_PATH = 'account_peppol/tests/assets/peppol_identification_test.pdf'
 
+
 @freeze_time('2023-01-01')
 @tagged('-at_install', 'post_install')
-class TestPeppolParticipant(TransactionCase):
+class TestPeppolParticipant(AccountTestInvoicingCommon, ConnectorCommon):
 
     @classmethod
     def setUpClass(cls):
@@ -28,22 +28,6 @@ class TestPeppolParticipant(TransactionCase):
             'name': 'Test key PEPPOL',
             'content': b64encode(file_open('account_peppol/tests/assets/private_key.pem', 'rb').read()),
         }])
-
-    def _patch_register_proxy_user_id_client(self, new_id_client_character: str):
-        assert len(new_id_client_character) == 1
-        return patch(
-            # use different ID client to avoid unique error when creating the new EDI user
-            'odoo.addons.account_edi_proxy_client.models.account_edi_proxy_user.Account_Edi_Proxy_ClientUser._register_proxy_user',
-            lambda edi_user, company, proxy_type, edi_mode: edi_user.create([{
-                'id_client': ID_CLIENT.replace('x', new_id_client_character),
-                'company_id': company.id,
-                'proxy_type': proxy_type,
-                'edi_mode': edi_mode,
-                'edi_identification': f'{company.peppol_eas}:{company.peppol_endpoint}',
-                'private_key_id': self.private_key.id,
-                'refresh_token': FAKE_UUID,
-            }])
-        )
 
     def _get_branch_companies_setup(self, register_branch_spoiled=False):
         parent_company = self.env.company
@@ -165,13 +149,6 @@ class TestPeppolParticipant(TransactionCase):
             'contact_email': 'yourcompany@test.example.com',
         }
 
-    @contextmanager
-    def _set_context(self, other_context):
-        cls = self.__class__
-        env = cls.env(context=dict(cls.env.context, **other_context))
-        with patch.object(cls, "env", env):
-            yield
-
     def test_ignore_archived_edi_users(self):
         wizard = self.env['peppol.registration'].create(self._get_participant_vals())
         wizard.button_register_peppol_participant()
@@ -255,8 +232,10 @@ class TestPeppolParticipant(TransactionCase):
             wizard.button_register_peppol_participant()
 
     def test_config_unregister_participant(self):
-        wizard = self.env['peppol.registration'].create({**self._get_participant_vals(), 'peppol_eas': '0208', 'peppol_endpoint': '0239843188'})
-        wizard.button_register_peppol_participant()
+        with self._mock_can_connect():
+            wizard = self.env['peppol.registration'].create({**self._get_participant_vals(), 'peppol_eas': '0208', 'peppol_endpoint': '0239843188'})
+        with self._mock_connect():
+            wizard.button_register_peppol_participant()
         config_wizard = self.env['peppol.config.wizard'].new({})
         config_wizard.button_peppol_unregister()
         self.assertEqual(self.env.company.account_peppol_proxy_state, 'not_registered')

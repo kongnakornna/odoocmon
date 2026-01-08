@@ -409,37 +409,12 @@ class Account_Edi_Proxy_ClientUser(models.Model):
 
     @handle_demo
     def _register_proxy_user(self, company, proxy_type, edi_mode):
-        # EXTENDS 'account_edi_ubl_cii' - add handle_demo
+        # DEPRECATED - to remove in master
         return super()._register_proxy_user(company, proxy_type, edi_mode)
 
-    def _get_company_details(self):
-        self.ensure_one()
-        return {
-            'peppol_company_name': self.company_id.display_name,
-            'peppol_company_vat': self.company_id.vat,
-            'peppol_company_street': self.company_id.street,
-            'peppol_company_city': self.company_id.city,
-            'peppol_company_zip': self.company_id.zip,
-            'peppol_country_code': self.company_id.country_id.code,
-            'peppol_phone_number': self.company_id.account_peppol_phone_number,
-            'peppol_contact_email': self.company_id.account_peppol_contact_email,
-            'peppol_migration_key': self.company_id.account_peppol_migration_key,
-            'peppol_webhook_endpoint': self.company_id._get_peppol_webhook_endpoint(),
-            'peppol_webhook_token': self._generate_webhook_token(),
-        }
-
     def _peppol_register_sender(self, peppol_external_provider=None):
+        # DEPRECATED - to remove in master
         self.ensure_one()
-        params = {
-            'company_details': self._get_company_details(),
-        }
-        self._call_peppol_proxy(
-            endpoint='/api/peppol/1/register_sender',
-            params=params,
-        )
-        self.company_id.account_peppol_proxy_state = 'sender'
-        if peppol_external_provider:
-            self.company_id.peppol_external_provider = peppol_external_provider
 
     def _peppol_register_sender_as_receiver(self):
         self.ensure_one()
@@ -506,68 +481,41 @@ class Account_Edi_Proxy_ClientUser(models.Model):
 
     @api.model
     def _peppol_auto_register_services(self, module):
-        """Register new document types for all recipient users.
-
-        This function should be run in the post init hook of any module that extends the supported
-        document types.
-
-        :param module: Module from which this function is being called, allows us to determine which
-            document types are now supported.
-        """
-        receivers = self.search([
-            ('proxy_type', '=', 'peppol'),
-            ('company_id.account_peppol_proxy_state', '=', 'receiver')
-        ])
-        supported_identifiers = list(self.env['res.company']._peppol_modules_document_types().get(module, {}))
-        for receiver in receivers:
-            try:
-                receiver._call_peppol_proxy(
-                    '/api/peppol/2/add_services',
-                    params={'document_identifiers': supported_identifiers},
-                )
-            # Broad exception case, so as not to block execution of the rest of the _post_init hook.
-            except (AccountEdiProxyError, UserError) as exception:
-                _logger.error(
-                    'Auto registration of peppol services for module: %s failed on the user: %s, with exception: %s',
-                    module, receiver.edi_identification, exception,
-                )
+        # DEPRECATED - to remove in master
+        pass
 
     @api.model
     def _peppol_auto_deregister_services(self, module):
-        """Unregister a set of document types for all recipient users.
-
-        This function should be run in the uninstall hook of any module that extends the supported
-        document types.
-
-        :param module: Module from which this function is being called, allows us to determine which
-            document types are no longer supported.
-        """
-        receivers = self.search([
-            ('proxy_type', '=', 'peppol'),
-            ('company_id.account_peppol_proxy_state', '=', 'receiver')
-        ])
-        unsupported_identifiers = list(self.env['res.company']._peppol_modules_document_types().get(module, {}))
-        for receiver in receivers:
-            try:
-                receiver._call_peppol_proxy(
-                    '/api/peppol/2/remove_services',
-                    params={'document_identifiers': unsupported_identifiers},
-                )
-            except (AccountEdiProxyError, UserError) as exception:
-                _logger.error(
-                    'Auto deregistration of peppol services for module: %s failed on the user: %s, with exception: %s',
-                    module, receiver.edi_identification, exception,
-                )
+        # DEPRECATED - to remove in master
+        pass
 
     def _peppol_get_services(self):
         """Get information from the IAP regarding the Peppol services."""
         self.ensure_one()
         return self._call_peppol_proxy("/api/peppol/2/get_services")
 
-    def _generate_webhook_token(self):
-        self.ensure_one()
+    @api.model
+    def _decode_connect_token(self, token: str):
+        try:
+            if not (payload := tools.verify_hash_signed(self.sudo().env, 'account_peppol_connect', token)):
+                return None
+            peppol_identifier, company_id, partner_id = payload
+            company = self.env['res.company'].browse(company_id).exists()
+            partner = self.env['res.partner'].browse(partner_id).exists()
+            if not peppol_identifier or not company or not partner:
+                return None
+            return {
+                'peppol_identifier': peppol_identifier,
+                'company': company,
+                'partner': partner,
+            }
+        except ValueError:
+            return None
+
+    @api.model
+    def _generate_webhook_token(self, company):
         expiration = 30 * 24  # in 30 days
-        msg = [self.id, self.company_id._get_peppol_webhook_endpoint()]
+        msg = [company.id, company._get_peppol_webhook_endpoint()]
         payload = tools.hash_sign(self.sudo().env, 'account_peppol_webhook', msg, expiration_hours=expiration)
         return payload
 
