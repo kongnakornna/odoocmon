@@ -167,13 +167,17 @@ export function splitBlock(editor) {
 }
 
 export async function simulateArrowKeyPress(editor, keys) {
-    await press(keys);
+    const events = await press(keys);
     const keysArray = Array.isArray(keys) ? keys : [keys];
+    const granularity =
+        keysArray.includes("ArrowUp") || keysArray.includes("ArrowDown") ? "line" : "character";
+    if (events.some((event) => event.defaultPrevented)) {
+        // Selection change was already handled.
+        return;
+    }
     const alter = keysArray.includes("Shift") ? "extend" : "move";
     const direction =
         keysArray.includes("ArrowLeft") || keysArray.includes("ArrowUp") ? "left" : "right";
-    const granularity =
-        keysArray.includes("ArrowUp") || keysArray.includes("ArrowDown") ? "line" : "character";
     const selection = editor.document.getSelection();
     selection.modify(alter, direction, granularity);
 }
