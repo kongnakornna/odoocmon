@@ -57,14 +57,14 @@ class AccountChartTemplate(models.AbstractModel):
         intra_state_name = company.state_id and _("Within %s", company.state_id.name) or _("Intra State")
         country_in_id = self.env.ref('base.in').id
         fiscals_data = {
-            'fiscal_position_in_intra_state': {
+            self.company_xmlid('fiscal_position_in_intra_state'): {
                 'name': intra_state_name,
                 'sequence': 1,
                 'auto_apply': True,
                 'state_ids': state_ids,
                 'country_id': country_in_id,
             },
-            'fiscal_position_in_inter_state': {
+            self.company_xmlid('fiscal_position_in_inter_state'): {
                 'name': _("Inter State"),
                 'sequence': 2,
                 'auto_apply': True,
