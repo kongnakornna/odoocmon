@@ -645,6 +645,10 @@ class MailActivity(models.Model):
     def action_reschedule_nextweek(self):
         self.filtered('active').date_deadline = date.today() + relativedelta(weeks=1, weekday=MO(-1))
 
+    def action_reschedule_customdate(self, dateval):
+        date_object = datetime.strptime(dateval, '%m/%d/%Y').date()
+        self.filtered('active').date_deadline = date_object
+
     def action_cancel(self):
         for activity in self:
             if activity.active:

@@ -1,4 +1,5 @@
 import { Component } from "@odoo/owl";
+import { DateTimeInput } from "@web/core/datetime/datetime_input";
 import { Dropdown } from "@web/core/dropdown/dropdown";
 import { DropdownItem } from "@web/core/dropdown/dropdown_item";
 import { registry } from "@web/core/registry";
@@ -13,7 +14,7 @@ const { DateTime } = luxon;
 
 // Version of the widget to use on mail.activity lists
 export class MailActivityListRescheduleDropdown extends Component {
-    static components = { Dropdown, DropdownItem };
+    static components = { Dropdown, DropdownItem, DateTimeInput };
     static props = {
         ...standardWidgetProps,
     };
@@ -23,6 +24,7 @@ export class MailActivityListRescheduleDropdown extends Component {
         this.orm = useService("orm");
         this.action = useService("action");
         const today = DateTime.now().startOf("day");
+        this.customDate = today;
         this.targetDays = {
             today: {
                 displayDay: today.weekdayShort,
@@ -36,15 +38,26 @@ export class MailActivityListRescheduleDropdown extends Component {
                 displayDay: today.plus({ weeks: 1 }).startOf("week").weekdayShort,
                 actionName: "action_reschedule_nextweek",
             },
+            customDate: {
+                displayDay: today,
+                actionName: "action_reschedule_customdate",
+            },
         };
     }
 
-    async rescheduleActivity(click, actionName) {
+    setDate(val) {
+        this.customDate = val;
+    }
+
+    async rescheduleActivity(click, actionName, customDate) {
         await this.action.doActionButton({
             type: "object",
             name: actionName,
             resModel: this.props.record.resModel,
             resId: this.props.record.resId,
+            ...(customDate !== undefined && {
+                args: JSON.stringify([customDate.toFormat("MM/dd/yyyy")]),
+            }),
             onClose: async () => {
                 await this.props.record.model.root.load();
                 this.props.record.model.notify();
@@ -62,6 +75,7 @@ export class MailActivityMixinListRescheduleDropdown extends MailActivityListRes
         this.targetDays.today.actionName = "action_reschedule_my_next_today";
         this.targetDays.tomorrow.actionName = "action_reschedule_my_next_tomorrow";
         this.targetDays.nextWeek.actionName = "action_reschedule_my_next_nextweek";
+        this.targetDays.customDate.actionName = "action_reschedule_my_next_customdate";
     }
 }
 

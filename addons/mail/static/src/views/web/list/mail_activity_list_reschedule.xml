@@ -30,6 +30,20 @@
                         <span t-out="targetDays.nextWeek.displayDay" class="ms-2 text-muted"/>
                     </div>
                 </DropdownItem>
+                <DropdownItem closingMode="'none'">
+                    <div class="d-flex justify-content-between">
+                        <span>
+                            <i class="oi oi-schedule-later me-1"/> Day
+                        </span>
+                        <span class="ms-2 text-muted">
+                            <t t-set="format" t-value="'MM/dd/yyyy'"/>
+                            <DateTimeInput value="targetDays.customDate.displayDay" format="format" onChange.bind="setDate"/>
+                        </span>
+                        <button class="btn btn-sm btn-link" t-on-click="(ev) => this.rescheduleActivity(ev, targetDays.customDate.actionName, this.customDate)">
+                            Apply
+                        </button>
+                    </div>
+                </DropdownItem>
             </t>
         </Dropdown>
     </span>
