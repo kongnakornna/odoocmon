@@ -8,7 +8,6 @@ export class SurveyResult extends Interaction {
 
     dynamicContent = {
         ".o_survey_results_topbar_clear_filters": { "t-on-click": this.onClearFiltersClick },
-        ".filter-add-answer": { "t-on-click": this.onFilterAddAnswerClick },
         "i.filter-remove-answer": { "t-on-click": this.onFilterRemoveAnswerClick },
         "a.filter-finished-or-not": { "t-on-click": this.onFilterFinishedOrNotClick },
         "a.filter-finished": { "t-on-click": this.onFilterFinishedClick },
@@ -22,13 +21,23 @@ export class SurveyResult extends Interaction {
         },
     };
 
+    setup() {
+        this.el.addEventListener("click", this.onGlobalClick.bind(this));
+    }
+    onGlobalClick(ev) {
+        const filterBtn = ev.target.closest(".filter-add-answer");
+        if (filterBtn) {
+            this.onFilterAddAnswerClick(filterBtn.dataset);
+        }
+    }
+
     /**
      * Add an answer filter by updating the URL and redirecting.
-     * @param {Event} ev
+     * @param {DOMStringMap} dataset The dataset from the clicked element
      */
-    onFilterAddAnswerClick(ev) {
+    onFilterAddAnswerClick(dataset) {
         const params = new URLSearchParams(window.location.search);
-        params.set("filters", this.prepareAnswersFilters(params.get("filters"), "add", ev));
+        params.set("filters", this.prepareAnswersFilters(params.get("filters"), "add", dataset));
         redirect(window.location.pathname + "?" + params.toString());
     }
 
@@ -38,7 +47,7 @@ export class SurveyResult extends Interaction {
      */
     onFilterRemoveAnswerClick(ev) {
         const params = new URLSearchParams(window.location.search);
-        const filters = this.prepareAnswersFilters(params.get("filters"), "remove", ev);
+        const filters = this.prepareAnswersFilters(params.get("filters"), "remove", ev.currentTarget.dataset);
         if (filters) {
             params.set("filters", filters);
         } else {
@@ -138,12 +147,11 @@ export class SurveyResult extends Interaction {
        - 'A': 'survey.question.answer' ids: simple_choice, multiple_choice, matrix
        - 'L': 'survey.user_input.line' ids: char_box, text_box, numerical_box, date, datetime
      * @param {"add" | "remove"} operation Whether to add or remove the filter.
-     * @param {Event} ev Event defining the filter.
+     * @param {DOMStringMap} dataset The dataset containing modelShortKey, rowId, recordId
      * @returns {String} Updated filters.
      */
-    prepareAnswersFilters(filters, operation, ev) {
-        const cellDataset = ev.currentTarget.dataset;
-        const filter = `${cellDataset.modelShortKey},${cellDataset.rowId || 0},${cellDataset.recordId}`;
+    prepareAnswersFilters(filters, operation, dataset) {
+        const filter = `${dataset.modelShortKey},${dataset.rowId || 0},${dataset.recordId}`;
 
         if (operation === "add") {
             if (filters) {
