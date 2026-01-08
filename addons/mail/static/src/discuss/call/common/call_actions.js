@@ -33,13 +33,20 @@ export function registerCallAction(id, definition) {
 export const muteAction = {
     badge: ({ owner, store }) => store.rtc.microphonePermission !== "granted",
     badgeIcon: "fa fa-exclamation",
+<<<<<<< a8b269358d1bce9106d74e08053fc96d962b430a
     condition: ({ channel }) => channel?.isSelfInCall,
+||||||| 595c4a1b5b4428837fc0cb426f41effcf74e14fd
+    condition: ({ thread }) => thread?.isSelfInCall,
+=======
+    condition: ({ owner, store, thread }) =>
+        thread?.isSelfInCall && (owner.env.inCallMenu || !store.rtc.selfSession?.is_deaf),
+>>>>>>> f11ed016c0be5dfc05865fe9d861a5685d060cdc
     name: ({ store }) => (store.rtc.selfSession.isMute ? _t("Unmute") : _t("Mute")),
     isActive: ({ store }) => store.rtc.selfSession?.isMute,
     isTracked: true,
-    icon: ({ action, store }) =>
+    icon: ({ action, owner, store }) =>
         action.isActive
-            ? store.rtc.selfSession?.is_deaf
+            ? store.rtc.selfSession?.is_deaf && !owner.env.inCallMenu
                 ? CALL_ICON_DEAFEN
                 : CALL_ICON_MUTED
             : "fa fa-microphone",
@@ -72,7 +79,14 @@ export const quickActionSettings = {
 };
 registerCallAction("quick-voice-settings", quickActionSettings);
 registerCallAction("deafen", {
+<<<<<<< a8b269358d1bce9106d74e08053fc96d962b430a
     condition: ({ owner, channel }) => owner.env.inCallMenu && channel?.isSelfInCall,
+||||||| 595c4a1b5b4428837fc0cb426f41effcf74e14fd
+    condition: ({ owner, thread }) => owner.env.inCallMenu && thread?.isSelfInCall,
+=======
+    condition: ({ owner, store, thread }) =>
+        thread?.isSelfInCall && (owner.env.inCallMenu || store.rtc.selfSession?.is_deaf),
+>>>>>>> f11ed016c0be5dfc05865fe9d861a5685d060cdc
     name: ({ store }) => (store.rtc.selfSession.is_deaf ? _t("Undeafen") : _t("Deafen")),
     isActive: ({ store }) => store.rtc.selfSession?.is_deaf,
     isTracked: true,
@@ -80,7 +94,7 @@ registerCallAction("deafen", {
     hotkey: "shift+d",
     onSelected: ({ store }) => store.rtc.toggleDeafen(),
     sequence: 10,
-    sequenceGroup: 110,
+    sequenceGroup: 100,
     tags: ({ action }) => (action.isActive ? ACTION_TAGS.DANGER : undefined),
 });
 export const cameraOnAction = {
