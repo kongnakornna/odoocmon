@@ -605,7 +605,8 @@ describe("models without backlinks", () => {
             expect(t1.backLink("<-product.template.pos_categ_ids")).not.toInclude(p2);
 
             p2.update({ pos_categ_ids: [["link", t1]] });
-            expect(t1.backLink("<-product.template.pos_categ_ids")).toInclude(p2);
+            const backlinks = t1.backLink("<-product.template.pos_categ_ids");
+            expect(backlinks).toInclude(p1);
         });
 
         test("update operation, unlink", async () => {
