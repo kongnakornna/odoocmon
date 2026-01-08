@@ -318,6 +318,7 @@ export class KanbanController extends Component {
             activeIdsLimit: session.active_ids_limit,
             hooks: {
                 onRecordSaved: this.onRecordSaved.bind(this),
+                onRootLoaded: this.onRootLoaded.bind(this),
             },
         };
     }
@@ -499,6 +500,15 @@ export class KanbanController extends Component {
             );
             this.progressBarState?.updateCounts(group);
         }
+    }
+
+    onRootLoaded() {
+        this.env.bus.trigger("KANBAN_VIEW:ROOT_LOADED", {
+            actionId: this.env.config.actionId,
+            facets: this.env.searchModel.facets,
+            query: this.env.searchModel.query,
+            length: this.model.root.count,
+        });
     }
 
     onPageChangeScroll() {
