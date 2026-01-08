@@ -1,10 +1,10 @@
 .o_worklocation_btn {
     min-height: o-to-rem(20px);
-    margin-top: 1em;
     color: var(--body-color);
-    .o_worklocation_text, .o_worklocation_line {
-        box-shadow: 0 1px 0 rgba(0,0,0, 0.3)
-    }
+
+  .wl_action {
+    cursor: pointer;
+  }
 }
 
 .o_worklocation_line {
@@ -13,14 +13,20 @@
 
 .o_homework_multi {
     text-transform: none;
-    &.o_homeworking_content .fa {
+    .o_homeworking_content .fa {
         height: var(--o-homework-icon-size, 20px);
         aspect-ratio: 1;
-        font-size: var(--o-homework-icon-size, 1.2rem);
+        font-size: var(--o-homework-icon-size, 1rem);
 
         &.fa-building:before {
             transform: scale(.8);
         }
+    }
+}
+
+.fc-day:hover {
+    .wl_action {
+        opacity: 1 !important;
     }
 }
 
@@ -69,5 +75,9 @@
         .wl_color_#{$-i - 1} {
             background-color: $-color-subtle;
         }
+    }
+    .wl_outline_#{$-i - 1}:hover {
+        outline: 2px solid lighten($-color-subtle, 10%);
+        outline-offset: -2px;
     }
 }

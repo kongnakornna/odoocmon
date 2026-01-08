@@ -1,7 +1,6 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
-from odoo import fields, models, api
-
+from odoo import api, fields, models
 from odoo.addons.hr_homeworking.models.hr_homeworking import DAYS
 
 
@@ -23,7 +22,10 @@ class HomeworkLocationWizard(models.TransientModel):
         for record in self:
             record.day_week_string = record.date.strftime("%A") if record.date else ''
 
-    def set_employee_location(self):
+    def delete_employee_location(self):
+        self.set_employee_location(delete_location=True)
+
+    def set_employee_location(self, delete_location=False):
         self.ensure_one()
         if not self.date:
             return
@@ -35,6 +37,18 @@ class HomeworkLocationWizard(models.TransientModel):
         ])
         weekday = self.date.weekday()
         default_location_for_current_date = DAYS[weekday]
+
+        if delete_location:
+            # if any exception exists, remove it
+            if employee_location:
+                employee_location.unlink()
+            # otherwise delete the existing weekly location (and all recurrences)
+            else:
+                employee_id.sudo().user_id.write({
+                    default_location_for_current_date: False,
+                })
+            return
+
         if self.weekly:
             # delete any exceptions on the current date
             if employee_location:
