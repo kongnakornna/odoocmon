@@ -134,6 +134,8 @@ export class Message extends Record {
         },
     });
     partner_ids = fields.Many("res.partner");
+    /** @type {string} */
+    reply_to;
     subtype_id = fields.One("mail.message.subtype");
     thread = fields.One("mail.thread");
     threadAsNeedaction = fields.One("mail.thread", {
@@ -443,6 +445,13 @@ export class Message extends Record {
             return decorateEmojis(htmlToTextContentInline(this.body));
         },
     });
+
+    get inlinedImageAttachmentIds() {
+        const parsedBody = new DOMParser().parseFromString(this.body, "text/html");
+        return [...parsedBody.querySelectorAll("img[data-attachment-id]")].map(
+            (img) => parseInt(img.dataset.attachmentId)
+        );
+    }
 
     get notificationIcon() {
         switch (this.notificationType) {

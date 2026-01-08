@@ -505,6 +505,7 @@ export class Store extends BaseStore {
             mentionedChannels,
             mentionedPartners,
             mentionedRoles,
+            subject,
         } = postData;
         const subtype = isNote ? "mail.mt_note" : "mail.mt_comment";
         const validMentions = this.getMentionsFromText(body, {
@@ -533,6 +534,7 @@ export class Store extends BaseStore {
             email_add_signature: emailAddSignature,
             message_type: "comment",
             subtype_xmlid: subtype,
+            subject,
         };
         if (attachments.length) {
             postData.attachment_ids = attachments.map(({ id }) => id);

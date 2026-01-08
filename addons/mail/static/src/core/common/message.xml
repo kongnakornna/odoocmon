@@ -136,7 +136,7 @@
                                 <div class="position-relative">
                                     <AttachmentList
                                         t-if="message.attachment_ids.length > 0"
-                                        attachments="message.attachment_ids.map((a) => a)"
+                                        attachments="message.attachment_ids.filter((a) => !message.inlinedImageAttachmentIds.includes(a.id))"
                                         unlinkAttachment.bind="onClickAttachmentUnlink"
                                         messageSearch="props.messageSearch"/>
                                 </div>

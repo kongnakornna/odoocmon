@@ -60,6 +60,7 @@ export class PowerButtonsPlugin extends Plugin {
         "userCommand",
         "history",
     ];
+    static smallWidthCutoff = 400;
     /** @type {import("plugins").EditorResources} */
     resources = {
         layout_geometry_change_handlers: this.updatePowerButtons.bind(this),
@@ -130,6 +131,7 @@ export class PowerButtonsPlugin extends Plugin {
         const element = closestElement(editableSelection.anchorNode);
         const blockRect = block.getBoundingClientRect();
         const editableRect = this.editable.getBoundingClientRect();
+        this.adjustButtonsPadding(blockRect.width);
         if (
             editableSelection.isCollapsed &&
             block?.matches(baseContainerGlobalSelector) &&
@@ -152,6 +154,23 @@ export class PowerButtonsPlugin extends Plugin {
                 buttonElement.classList.toggle("d-none", shouldHide); // 2nd arg must be a boolean
             }
             this.setPowerButtonsPosition(block, blockRect, direction);
+        }
+    }
+
+    /**
+     * Adjust padding of button elements so they fit in smaller fields, such as single-column fields in modals
+     * @param {Number} lineWidth: width of the line on which the button is added
+     */
+    adjustButtonsPadding(lineWidth) {
+        const buttons = [...this.powerButtonsContainer.querySelectorAll("button.power_button")];
+        for (const button of buttons) {
+            if (lineWidth < PowerButtonsPlugin.smallWidthCutoff) {
+                button.classList.remove("px-2");
+                button.classList.add("px-1");
+            } else {
+                button.classList.remove("px-1");
+                button.classList.add("px-2");
+            }
         }
     }
 
@@ -180,7 +199,9 @@ export class PowerButtonsPlugin extends Plugin {
         overlayStyles.top = "0px";
         overlayStyles.left = "0px";
         const buttonsRect = this.powerButtonsContainer.getBoundingClientRect();
-        const placeholderWidth = this.getPlaceholderWidth(block) + 20;
+        const placeholderWidth =
+            this.getPlaceholderWidth(block) +
+            (blockRect.width < PowerButtonsPlugin.smallWidthCutoff ? 5 : 20);
         if (direction === "rtl") {
             overlayStyles.left =
                 blockRect.right - buttonsRect.width - buttonsRect.x - placeholderWidth + "px";
