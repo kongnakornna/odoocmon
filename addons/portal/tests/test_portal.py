@@ -93,6 +93,8 @@ class TestUsersHttp(HttpCase):
         mail_new_test_user(self.env, login, name='Portal User')
         self.authenticate(login, login)
         anonymous_partner = self.env['res.partner'].create({'type': 'invoice'})
+        if hasattr(self.env.company.country_id, 'enforce_cities'):
+            self.env.company.country_id.enforce_cities = False
         common_data = {
             'phone': '1234567890',
             'email': 'anonymous-user@example.com',
