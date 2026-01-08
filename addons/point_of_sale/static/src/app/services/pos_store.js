@@ -45,6 +45,7 @@ import OrderPaymentValidation from "../utils/order_payment_validation";
 import { logPosMessage } from "../utils/pretty_console_log";
 import { initLNA } from "../utils/init_lna";
 import { uuid } from "@web/core/utils/strings";
+import { OfflinePrinter } from "@point_of_sale/app/utils/printer/offline_printer";
 
 const { DateTime } = luxon;
 export const CONSOLE_COLOR = "#F5B427";
@@ -494,6 +495,15 @@ export class PosStore extends WithLazyGetterTrap {
 
         if (useLna) {
             initLNA(this.notification);
+        }
+
+        const hasReceiptPrinters = !!this.config.receipt_printer_ids?.length;
+        const hasPreparationPrinters = !!this.config.preparation_printer_ids?.length;
+        if (!hasReceiptPrinters && !hasPreparationPrinters) {
+            if (window?.printer?.printReceipt) {
+                this.receiptPrinter = new OfflinePrinter();
+                this.printer.setPrinter(this.receiptPrinter);
+            }
         }
 
         this.models["product.pricelist.item"].addEventListener("create", () => {
