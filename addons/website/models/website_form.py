@@ -119,6 +119,15 @@ class IrModel(models.Model):
                                     # Ignore non-fully defined properties
                                     continue
                             fields_get[property_definition.get('name')] = property_definition
+                else:
+                    property_definition_record = (
+                        self.env['properties.base.definition']._get_definition_for_property_field(model_name, field)
+                    )
+
+                    for property in property_definition_record.properties_definition:
+                        property['_property'] = {'field': field}
+                        property['required'] = False
+                        fields_get[property.get('name')] = property
 
         return fields_get
 
