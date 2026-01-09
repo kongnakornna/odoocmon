@@ -11,4 +11,11 @@ patch(DiscussContent.prototype, {
         }
         super.actionPanelAutoOpenFn();
     },
+    get ThreadDescriptionClassName() {
+        return {
+            ...super.ThreadDescriptionClassName,
+            "text-warning":
+                this.thread.channel?.livechat_status === "need_help" && this.thread.description,
+        };
+    },
 });
