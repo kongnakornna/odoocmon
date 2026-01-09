@@ -46,6 +46,9 @@ def MockRequest(
             cookies=cookies,
             referrer='',
             remote_addr=remote_addr,
+            user_agent=Mock(
+                string=cookies.get('User-Agent'),
+            ),
             url_root=url_root,
             args=[],
         ),
