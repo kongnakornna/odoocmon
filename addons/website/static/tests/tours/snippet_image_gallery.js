@@ -5,9 +5,16 @@ import {
     clickOnSnippet,
     insertSnippet,
     registerWebsitePreviewTour,
+<<<<<<< 4082f1385cf8a76b081bc9377757e71499dea0c9
     changeOptionInPopover,
     clickOnEditAndWaitEditMode,
 } from "@website/js/tours/tour_utils";
+||||||| f95bcc097fd7e70af8d28a66c010ae9b9490f439
+} from '@website/js/tours/tour_utils';
+=======
+    assertCssVariable,
+} from '@website/js/tours/tour_utils';
+>>>>>>> 5b1addf1a40badf38e3c122b8225df1940e18965
 
 registerWebsitePreviewTour('snippet_image_gallery', {
     url: '/',
@@ -122,8 +129,32 @@ changeOption("Image", "[data-label='Re-order'] button[data-action-value='next']"
     run: "click",
 }, {
     content: "Check that the option is restored",
+<<<<<<< 4082f1385cf8a76b081bc9377757e71499dea0c9
     trigger: ".o_customize_tab [data-container-title='Image'] [data-label='Filter'] .o-dropdown:contains('Blur')",
 }]);
+||||||| f95bcc097fd7e70af8d28a66c010ae9b9490f439
+    trigger: ".snippet-option-ImageTools we-select:contains('Filter') we-toggler:contains('Blur')",
+}]);
+=======
+    trigger: ".snippet-option-ImageTools we-select:contains('Filter') we-toggler:contains('Blur')",
+}, {
+    content: "Change the height of the snippet",
+    trigger: `.snippet-option-ScrollButton [data-name="fixed_height_opt"] input`,
+    run: "edit 400",
+}, {
+    content: "Click on move to next",
+    trigger: ".snippet-option-GalleryElement we-button[data-position='next']",
+    run: "click",
+}, {
+    content: "Check that the image has been moved",
+    trigger: ":iframe .s_image_gallery .carousel-item.active img[data-index='2']",
+}, {
+    content: "Click on the moved image",
+    trigger: ":iframe .s_image_gallery .carousel-item.active img[data-index='2']",
+},
+    assertCssVariable("height", "400px", ":iframe .s_image_gallery"),
+]);
+>>>>>>> 5b1addf1a40badf38e3c122b8225df1940e18965
 
 registerWebsitePreviewTour("snippet_image_gallery_thumbnail_update", {
     url: "/",
