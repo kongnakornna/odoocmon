@@ -1812,8 +1812,16 @@ class MrpProduction(models.Model):
             self.workorder_ids.filtered(lambda x: x.state not in ['done', 'cancel']).action_cancel()
         finish_moves = self.move_finished_ids.filtered(lambda x: x.state not in ('done', 'cancel'))
         raw_moves = self.move_raw_ids.filtered(lambda x: x.state not in ('done', 'cancel'))
+<<<<<<< 0c6e40fcb2896b3ad6d219240b737fa0c9c29a99
         (finish_moves | raw_moves).with_context(skip_mo_check=True)._action_cancel()
         picking_ids = self.picking_ids.filtered(lambda x: x.state not in ('done', 'cancel') and not x.move_ids.move_dest_ids)
+||||||| 2d6b5a171021c93f6a3e64306cf6152a51002fe7
+        (finish_moves | raw_moves)._action_cancel()
+        picking_ids = self.picking_ids.filtered(lambda x: x.state not in ('done', 'cancel'))
+=======
+        (finish_moves | raw_moves).with_context(skip_mo_check=True)._action_cancel()
+        picking_ids = self.picking_ids.filtered(lambda x: x.state not in ('done', 'cancel') and not any(mo.state == 'done' for mo in x.production_ids))
+>>>>>>> fd036e8b9cbc792b220dcde883ad154fea995a34
         picking_ids.action_cancel()
 
         for production, documents in documents_by_production.items():
