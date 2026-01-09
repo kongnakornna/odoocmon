@@ -163,18 +163,39 @@ registerCallAction("share-screen", {
     tags: ({ action }) => (action.isActive ? ACTION_TAGS.SUCCESS : undefined),
 });
 registerCallAction("fullscreen", {
+<<<<<<< 81a41e2820350f02e263042776609c41dac7b80a
     btnClass: ({ owner, channel }) =>
+||||||| 090c5a4d55e3fcd1b2840bc8afaed49efc8745d4
+    btnClass: ({ owner, thread }) =>
+=======
+    btnClass: ({ thread }) =>
+>>>>>>> 9475d8cbaa209b3b5294e89343d9d87db9fedc1f
         attClassObjectToString({
             "o-discuss-CallActionList-pulse": Boolean(
+<<<<<<< 81a41e2820350f02e263042776609c41dac7b80a
                 !owner.env.pipWindow && channel.promoteFullscreen === CALL_PROMOTE_FULLSCREEN.ACTIVE
+||||||| 090c5a4d55e3fcd1b2840bc8afaed49efc8745d4
+                !owner.env.pipWindow && thread.promoteFullscreen === CALL_PROMOTE_FULLSCREEN.ACTIVE
+=======
+                thread.promoteFullscreen === CALL_PROMOTE_FULLSCREEN.ACTIVE
+>>>>>>> 9475d8cbaa209b3b5294e89343d9d87db9fedc1f
             ),
         }),
     condition: ({ channel }) => channel?.isSelfInCall,
     name: ({ store }) => (store.rtc.isFullscreen ? _t("Exit Fullscreen") : _t("Fullscreen")),
     isActive: ({ store }) => store.rtc.isFullscreen,
     icon: ({ action }) => (action.isActive ? "fa fa-compress" : "fa fa-expand"),
+<<<<<<< 81a41e2820350f02e263042776609c41dac7b80a
     onSelected: ({ store }) => {
         if (store.rtc.isFullscreen) {
+||||||| 090c5a4d55e3fcd1b2840bc8afaed49efc8745d4
+    onSelected: ({ store }) => {
+        if (store.rtc.state.isFullscreen) {
+=======
+    onSelected: ({ store, thread }) => {
+        thread.promoteFullscreen = CALL_PROMOTE_FULLSCREEN.DISCARDED;
+        if (store.rtc.state.isFullscreen) {
+>>>>>>> 9475d8cbaa209b3b5294e89343d9d87db9fedc1f
             store.rtc.exitFullscreen();
         } else {
             store.rtc.closePip();
@@ -195,8 +216,17 @@ registerCallAction("picture-in-picture", {
         store.rtc?.isPipMode ? _t("Exit Picture in Picture") : _t("Picture in Picture"),
     isActive: ({ store }) => store.rtc?.isPipMode,
     icon: "oi oi-launch",
+<<<<<<< 81a41e2820350f02e263042776609c41dac7b80a
     onSelected: ({ owner, store }) => {
         const isPipMode = store.rtc?.isPipMode;
+||||||| 090c5a4d55e3fcd1b2840bc8afaed49efc8745d4
+    onSelected: ({ owner, store }) => {
+        const isPipMode = store.rtc?.state.isPipMode;
+=======
+    onSelected: ({ owner, store, thread }) => {
+        thread.promoteFullscreen = CALL_PROMOTE_FULLSCREEN.DISCARDED;
+        const isPipMode = store.rtc?.state.isPipMode;
+>>>>>>> 9475d8cbaa209b3b5294e89343d9d87db9fedc1f
         if (isPipMode) {
             store.rtc.closePip();
         } else {
